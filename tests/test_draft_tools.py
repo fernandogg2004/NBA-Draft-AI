@@ -17,7 +17,7 @@ from nba_draft.draft_order import (
     pick_odds,
 )
 from nba_draft.early import snapshot_date
-from nba_draft.financial import cap_status, load_cba, mode_preference, team_mode
+from nba_draft.financial import Payroll, cap_status, load_cba, mode_preference, team_mode
 from nba_draft.history import attach_trend, load_history, save_snapshot
 from nba_draft.mock import mock_draft
 from nba_draft.service import Store
@@ -133,10 +133,13 @@ def test_financial_layer() -> None:
     costs = [cba.rookie_cost(p) for p in (1, 14, 30, 31, 60)]
     assert costs[0] > costs[1] > costs[2] > costs[3] == costs[4] > 0
     assert cap_status(None, cba) is None
-    assert cap_status(cba.second_apron + 1, cba) == "sobre el 2º apron"
+    assert cap_status(Payroll(cba.second_apron + 1), cba) == "sobre el 2º apron"
+    assert cap_status(Payroll(1.0, "first_apron"), cba) == "sobre el 1er apron"
     assert team_mode(0.7, None, cba) == "contender"
     assert team_mode(0.3, None, cba) == "rebuild"
-    assert team_mode(0.3, cba.luxury_tax + 1, cba) == "contender"
+    assert team_mode(0.3, Payroll(cba.luxury_tax + 1), cba) == "rebuild"  # losing team
+    assert team_mode(0.5, Payroll(cba.luxury_tax + 1), cba) == "contender"
+    assert team_mode(0.5, Payroll(cba.salary_cap - 1), cba) == "neutral"
     b = _board(5)
     assert np.allclose(mode_preference(b, "contender"), b["p_rotation_plus"].to_numpy())
     assert not mode_preference(b, "neutral").any()
@@ -157,3 +160,46 @@ def test_store_mock_and_finances(store: Store) -> None:
     board = store.team_board(abbr, financial_weight=1.0)
     assert board["finances"]["mode"] in ("contender", "rebuild", "neutral")
     assert board["rookie_cost_usd"] > 0 and "value_usd" in board["rows"][0]
+
+
+def test_standings_from_balldontlie_games() -> None:
+    from nba_api.stats.static import teams as static_teams
+
+    from nba_draft.ingest.bdl import refresh_standings, standings_from_games
+
+    abbrs = [t["abbreviation"] for t in static_teams.get_teams()]
+    games = [
+        {
+            "status": "Final",
+            "home_team": {"abbreviation": a},
+            "visitor_team": {"abbreviation": b},
+            "home_team_score": 110,
+            "visitor_team_score": 100,
+        }
+        for a, b in zip(abbrs, abbrs[1:] + abbrs[:1], strict=True)
+    ]
+    games.append(
+        {
+            "status": "In Progress",
+            "home_team": {"abbreviation": "BOS"},
+            "visitor_team": {"abbreviation": "LAL"},
+            "home_team_score": 50,
+            "visitor_team_score": 60,
+        }
+    )
+    fresh = standings_from_games(games)
+    assert fresh.height == 30 and fresh["wins"].sum() == 30 and fresh["losses"].sum() == 30
+    old = pl.DataFrame(
+        {
+            "team_id": [int(t["id"]) for t in static_teams.get_teams()],
+            "team_name": abbrs,
+            "conference": ["East"] * 30,
+            "wins": [0] * 30,
+            "losses": [0] * 30,
+            "win_pct": [0.0] * 30,
+        }
+    )
+    new = refresh_standings(old, fresh)
+    assert new.height == 30 and new["wins"].to_list() == [1] * 30
+    with pytest.raises(ValueError):
+        refresh_standings(old, fresh.head(10))

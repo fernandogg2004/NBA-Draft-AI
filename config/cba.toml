@@ -1,8 +1,8 @@
 # Salary-cap figures for the financial layer. Rookies drafted in June sign for the NEXT season,
 # so the 2027 draft uses "2027-28". Edit when the league publishes official numbers.
 #
-# 2025-26: official (NBA.com). 2026-27: media projection recovered from the previous version of
-# this project (verified 2026-06-25 as a PROJECTION). 2027-28: 2026-27 x 1.07 (assumed growth).
+# 2025-26: official (NBA.com). 2026-27: official figures as listed by Spotrac's cap tracker on
+# 1 Dec 2026 (the tax line is shown rounded there). 2027-28: 2026-27 x 1.07 (assumed growth).
 # Every unverified season is shown as an assumption in the app.
 
 [seasons."2025-26"]
@@ -13,18 +13,18 @@ first_apron = 195_945_000
 second_apron = 207_824_000
 
 [seasons."2026-27"]
-verified = false
-salary_cap = 165_000_000
-luxury_tax = 201_000_000
-first_apron = 209_000_000
-second_apron = 222_000_000
+verified = true
+salary_cap = 164_961_000
+luxury_tax = 200_400_000
+first_apron = 209_015_000
+second_apron = 221_686_000
 
 [seasons."2027-28"]
 verified = false
-salary_cap = 176_550_000
-luxury_tax = 215_070_000
-first_apron = 223_630_000
-second_apron = 237_540_000
+salary_cap = 176_508_000
+luxury_tax = 214_428_000
+first_apron = 223_646_000
+second_apron = 237_204_000
 
 [rookie_scale]
 # First-year salary by pick for the 2025 draft (picks 1-10 verified, 11-14 approximate).

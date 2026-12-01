@@ -15,8 +15,10 @@ from nba_draft.features import FEATURE_LABELS_ES, LOWER_IS_BETTER
 from nba_draft.financial import (
     MODE_LABELS_ES,
     Cba,
+    Payroll,
     cap_status,
     load_cba,
+    load_cba_season,
     load_payroll,
     surplus_usd,
     team_mode,
@@ -49,8 +51,9 @@ class Store:
     teams: pl.DataFrame
     history: pl.DataFrame
     ownership: dict[tuple[str, int], str]
-    payroll: dict[str, float]
-    cba: Cba
+    payroll: dict[str, Payroll]
+    cba: Cba  # season the rookies sign into (contract costs)
+    cba_now: Cba  # season in progress (team payroll status)
     odds: pl.DataFrame
 
     @classmethod
@@ -73,6 +76,7 @@ class Store:
             ownership=load_ownership(),
             payroll=load_payroll(),
             cba=load_cba(int(manifest["draft_year"])),
+            cba_now=load_cba_season(manifest["nba_season"]),
             odds=pick_odds(teams),
         )
 
@@ -194,12 +198,12 @@ class Store:
 
     def finances(self, t: dict[str, Any]) -> dict[str, Any]:
         payroll = self.payroll.get(t["team_abbr"])
-        mode = team_mode(float(t["win_pct"]), payroll, self.cba)
+        mode = team_mode(float(t["win_pct"]), payroll, self.cba_now)
         return {
             "mode": mode,
             "mode_label": MODE_LABELS_ES[mode],
-            "payroll_usd": payroll,
-            "cap_status": cap_status(payroll, self.cba),
+            "payroll_usd": payroll.total_usd if payroll else None,
+            "cap_status": cap_status(payroll, self.cba_now),
             "cba_season": self.cba.season,
             "assumptions": self.cba.assumptions,
         }

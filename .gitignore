@@ -23,3 +23,8 @@ artifacts/
 public/
 .vercel/
 .env*
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+artifacts-demo/

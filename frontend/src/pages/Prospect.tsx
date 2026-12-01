@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
-import { RankHistory, ShapBars, SkillRadar, TierBar } from "../components/charts";
+import { RankHistory, ShapBars, SkillRadar } from "../components/charts";
+import { TierBar } from "../components/TierBar";
 import { Card, Chip, ErrorState, Loading, MetricTile, PageHeader, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { classYear, height, num, pctInt, rate3 } from "../lib/format";
@@ -58,7 +59,12 @@ export function ProspectPage() {
       />
 
       <div className="grid grid-cols-2 gap-card-gap lg:grid-cols-5">
-        <MetricTile label="Ranking talento" value={`#${p.rank}`} accent sub={likelyRole(p)} />
+        <MetricTile
+          label="Ranking talento"
+          value={`#${p.rank}`}
+          accent
+          sub={`${likelyRole(p)}${p.rank_lo != null ? ` · rango #${p.rank_lo}–#${p.rank_hi}` : ""}`}
+        />
         <MetricTile
           label="Valor proyectado"
           value={p.ev.toFixed(2)}

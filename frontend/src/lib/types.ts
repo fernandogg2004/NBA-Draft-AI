@@ -38,6 +38,7 @@ export interface Meta {
   college_season: number;
   nba_season: string;
   nba_data_as_of: string | null;
+  standings_as_of: string | null;
   last_resolved_college_season: number;
   n_prospects: number;
   tiers: { key: TierKey; label: string }[];
@@ -47,6 +48,8 @@ export interface Meta {
 
 export interface Prospect {
   rank: number;
+  rank_lo: number | null;
+  rank_hi: number | null;
   athlete_id: number;
   name: string;
   team: string;

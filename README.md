@@ -77,14 +77,21 @@ mismo elija a quien elija, así que lo que cambia la decisión es qué necesita 
 compite (buen balance o masa salarial por encima del impuesto) prima la **fiabilidad**
 (P(rotación+)); uno que reconstruye prima el **techo** (P(titular+) y P(estrella)). Se suma como
 `peso × z(preferencia)`. También se muestran el coste del contrato del pick y el valor esperado
-en $ (orientativo). Cifras del convenio en `config/cba.toml` (2027-28 proyectadas) y masa salarial
-opcional en `config/team_payroll.csv`.
+en $ (orientativo). Cifras del convenio en `config/cba.toml` (2026-27 oficiales, 2027-28
+proyectadas) y masa salarial y situación de cada equipo en `config/team_payroll.csv` (Spotrac).
+Manda el balance: un equipo que pierde está reconstruyendo aunque pague mucho; la masa salarial
+solo decide en los equipos intermedios.
 
 **Orden del draft y mock.** Lotería con las probabilidades oficiales desde 2019 (cálculo exacto y
-sorteo aleatorio), picks traspasados en `config/pick_ownership.csv` (no hay API gratuita: se
-mantiene a mano). En el mock, cada equipo elige entre los que quedan según una estrategia:
+sorteo aleatorio), picks traspasados en `config/pick_ownership.csv` (tomados del orden completo
+del draft 2027 de Tankathon; las protecciones se resuelven según la clasificación de ese día). En el mock, cada equipo elige entre los que quedan según una estrategia:
 *predicción* (como suele elegir la liga, modelo de mercado), *ideal* (modelo de talento) o mezcla,
 más su fit y su situación.
+
+**Incertidumbre del ranking.** El modelo de talento se reentrena 6 veces con el 70% de los
+jugadores de entrenamiento. Cada prospecto muestra el rango de puestos (percentiles 10–90) que
+obtiene: "#3 (1–10)". Mide el desacuerdo del modelo, no lo incierta que es una carrera (para eso
+están las probabilidades por nivel).
 
 **Histórico.** Cada build guarda una foto del tablero en `artifacts/history/`. El tablero muestra
 cuántos puestos ha subido o bajado cada jugador en ~7 días y la ficha muestra su evolución.
@@ -155,13 +162,19 @@ La app está en **https://nba-draft-ai-nine.vercel.app** y se actualiza sola, si
 ordenador. El workflow `.github/workflows/refresh.yml` se ejecuta cada 8 horas (y en cada push a
 `main`): reconstruye el tablero en GitHub Actions y lo despliega en Vercel.
 
-- stats.nba.com suele bloquear las máquinas de la nube. Si falla, la build usa la copia NBA de
+- stats.nba.com bloquea las máquinas de la nube. Si falla, la build usa la copia NBA de
   `data_snapshot/nba/` (plantillas, clasificación y temporadas; ~0,7 MB) y la web muestra su fecha.
+- **Clasificación siempre al día (opcional, gratis):** con una clave gratuita de
+  [balldontlie](https://app.balldontlie.io) en el secreto `BALLDONTLIE_API_KEY`, la clasificación
+  (que fija el orden del draft y la situación de cada equipo) se recalcula en cada build a partir
+  de los resultados de los partidos. Las plantillas no están en su plan gratuito y siguen saliendo
+  de la copia.
   Cada build hecha desde un ordenador personal (donde stats.nba.com sí responde) la refresca:
   haz commit de esa carpeta de vez en cuando para tener al día la parte NBA.
 - La caché de datos de CBD y el histórico del tablero se conservan entre ejecuciones con
   `actions/cache`.
-- Secretos del repositorio: `CBD_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+- Secretos del repositorio: `CBD_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
+  y, opcional, `BALLDONTLIE_API_KEY`. Todo funciona con planes gratuitos.
 - En Vercel solo se sirve la app (polars + FastAPI). Las librerías de entrenamiento están en el
   extra `[build]` y no se suben.
 
@@ -182,6 +195,10 @@ ordenador. El workflow `.github/workflows/refresh.yml` se ejecuta cada 8 horas (
 
 ```bash
 pytest            # incluye una build completa sobre datos sintéticos + todas las rutas HTTP
+# test de humo en navegador (Playwright), como en la CI:
+python scripts/demo_artifacts.py artifacts-demo
+NBA_DRAFT_ARTIFACTS=artifacts-demo uvicorn api.main:app &
+cd frontend && npm run build && npx playwright test
 ruff check src tests api
 mypy              # strict
 ```
@@ -203,18 +220,24 @@ src/nba_draft/
   mock.py       mock draft completo
   history.py    fotos diarias del tablero y tendencias
   early.py      back-tests de principio de temporada
+  uncertainty.py rangos de puesto (reentrenos con submuestras)
+  ingest/bdl.py clasificación NBA desde balldontlie (plan gratuito)
   build.py      pipeline completo -> artifacts/
   service.py    consultas sobre los artifacts (lo usa la API)
 api/main.py     FastAPI (también sirve el frontend compilado)
-frontend/       React + Vite + Tailwind (Tablero, Jugador, Equipos, Mock draft, Modelo)
+frontend/       React + Vite + Tailwind (Tablero, Jugador, Equipos, Mock draft, Comparar,
+                Modelo); e2e/ = test de humo en navegador
 config/         convenio (cba.toml), picks traspasados y masa salarial (editables)
-scripts/        estudio de principio de temporada (back-test)
+scripts/        back-test de principio de temporada y artefactos sintéticos para el e2e
 tests/          pytest (datos sintéticos, sin red)
 ```
 
 ## Límites
 
-- Solo NCAA D-I: no cubre internacionales, G League ni Overtime Elite.
+- Solo NCAA D-I: no cubre internacionales, G League ni Overtime Elite. Revisado: los ~12
+  internacionales por draft vienen de ligas muy distintas (Francia, NBL, ABA, ACB, G League) y no
+  hay una fuente gratuita y con condiciones claras que las cubra; con tan pocos casos un modelo
+  propio no sería fiable, así que no se proyectan en vez de inventarlos.
 - Al inicio de temporada hay pocos partidos: en diciembre el tablero acierta como el orden real del
   draft y desde enero como con la temporada completa (medido con back-tests).
 - Sin edad exacta (se aproxima con los años desde el instituto, solo para jugadores con ranking de
@@ -228,6 +251,7 @@ tests/          pytest (datos sintéticos, sin red)
 
 ## Pendiente
 
-- Fuente automática de salarios y de picks traspasados (hoy son tablas editables a mano).
-- Prospectos internacionales y de la G League.
+- Plantillas NBA actualizadas desde la nube (no hay fuente gratuita accesible desde servidores):
+  hoy se refrescan con una build local y el commit de `data_snapshot/nba/`.
+- Prospectos internacionales y de la G League (ver Límites).
 - Edad exacta para todos los prospectos.

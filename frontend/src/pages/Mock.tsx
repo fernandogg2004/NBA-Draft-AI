@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card, Chip, ErrorState, Loading, PageHeader, Segmented } from "../components/ui";
 import { api } from "../lib/api";
+import { downloadCsv } from "../lib/csv";
 import { classYear, height, pctInt } from "../lib/format";
 import type { MockStrategy } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
@@ -13,12 +14,29 @@ const STRATEGY_HELP: Record<MockStrategy, string> = {
 };
 
 export function MockPage() {
-  const [rounds, setRounds] = useState<"1" | "2">("1");
-  const [strategy, setStrategy] = useState<MockStrategy>("market");
-  const [fitWeight, setFitWeight] = useState(0.35);
-  const [lottery, setLottery] = useState<"projected" | "random">("projected");
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1_000_000));
-  const [myTeam, setMyTeam] = useState("");
+  // Settings live in the URL so a mock (including a lottery draw) can be shared as a link.
+  const [params, setParams] = useSearchParams();
+  const [rounds, setRounds] = useState<"1" | "2">(params.get("rounds") === "2" ? "2" : "1");
+  const [strategy, setStrategy] = useState<MockStrategy>(
+    (["market", "model", "blend"].includes(params.get("strategy") ?? "")
+      ? params.get("strategy")
+      : "market") as MockStrategy,
+  );
+  const [fitWeight, setFitWeight] = useState(Number(params.get("fit") ?? 0.35) || 0);
+  const [lottery, setLottery] = useState<"projected" | "random">(
+    params.get("lottery") === "random" ? "random" : "projected",
+  );
+  const [seed, setSeed] = useState(
+    () => Number(params.get("seed")) || Math.floor(Math.random() * 1_000_000),
+  );
+  const [myTeam, setMyTeam] = useState(params.get("team") ?? "");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const next: Record<string, string> = { strategy, rounds, fit: String(fitWeight), lottery };
+    if (lottery === "random") next.seed = String(seed);
+    if (myTeam) next.team = myTeam;
+    setParams(next, { replace: true });
+  }, [strategy, rounds, fitWeight, lottery, seed, myTeam, setParams]);
   const teams = useAsync(() => api.teams(), []);
   const mock = useAsync(
     () =>
@@ -87,6 +105,36 @@ export function MockPage() {
             className="accent-[#ff6a2c]"
           />
         </label>
+        <button
+          onClick={() => {
+            void navigator.clipboard.writeText(window.location.href);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+        >
+          {copied ? "¡Copiado!" : "Copiar enlace"}
+        </button>
+        <button
+          disabled={!mock.data}
+          onClick={() =>
+            mock.data &&
+            downloadCsv("mock-draft.csv", mock.data.picks, [
+              { header: "pick", value: (p) => p.pick },
+              { header: "equipo", value: (p) => p.team },
+              { header: "via", value: (p) => p.via },
+              { header: "jugador", value: (p) => p.name },
+              { header: "universidad", value: (p) => p.school },
+              { header: "talento_rank", value: (p) => p.rank },
+              { header: "mercado_rank", value: (p) => p.market_rank },
+              { header: "fit", value: (p) => p.fit },
+              { header: "cubre", value: (p) => p.fills.join(" / ") },
+            ])
+          }
+          className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+        >
+          CSV
+        </button>
         <select
           value={myTeam}
           onChange={(e) => setMyTeam(e.target.value)}

@@ -8,6 +8,7 @@ const NAV = [
   { to: "/board", icon: "leaderboard", label: "Tablero" },
   { to: "/teams", icon: "groups", label: "Equipos" },
   { to: "/mock", icon: "format_list_numbered", label: "Mock draft" },
+  { to: "/compare", icon: "compare_arrows", label: "Comparar" },
   { to: "/model", icon: "insights", label: "Modelo" },
 ];
 
@@ -69,13 +70,18 @@ export function AppLayout() {
                 Plantillas NBA: {new Date(meta.nba_data_as_of).toLocaleDateString("es-ES")}
               </p>
             )}
+            {meta.standings_as_of && meta.standings_as_of !== meta.nba_data_as_of && (
+              <p className="font-body-sm text-[11px] text-on-surface-variant/80">
+                Clasificación NBA: {new Date(meta.standings_as_of).toLocaleDateString("es-ES")}
+              </p>
+            )}
           </div>
         )}
       </nav>
 
       <div className="flex h-full w-full flex-1 flex-col md:ml-[240px] md:w-[calc(100%-240px)]">
         {/* mobile nav */}
-        <div className="flex items-center gap-4 border-b border-outline-variant bg-surface px-gutter py-3 md:hidden">
+        <div className="flex items-center gap-4 overflow-x-auto whitespace-nowrap border-b border-outline-variant bg-surface px-gutter py-3 md:hidden">
           <Icon name="sports_basketball" className="text-brand-orange" size={22} />
           {NAV.map((item) => (
             <NavLink
@@ -97,7 +103,7 @@ export function AppLayout() {
             tapones
           </p>
         </div>
-        <main className="relative flex flex-1 flex-col gap-card-gap overflow-y-auto bg-background p-container-padding [&>*]:shrink-0">
+        <main className="relative flex flex-1 flex-col gap-card-gap overflow-y-auto bg-background p-4 md:p-container-padding [&>*]:shrink-0">
           <Outlet context={{ meta } satisfies LayoutContext} />
         </main>
       </div>

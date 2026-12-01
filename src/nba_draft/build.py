@@ -45,6 +45,7 @@ from nba_draft.settings import (
     current_seasons,
 )
 from nba_draft.skills import SKILLS, nba_rates, skill_percentiles
+from nba_draft.uncertainty import rank_intervals
 from nba_draft.utils import get_logger
 
 log = get_logger("build")
@@ -352,6 +353,17 @@ def build(
     )
 
     board = score_pool(df, raw, seasons, talent, market)
+    log.info("rank intervals (refits on subsamples)")
+    intervals = rank_intervals(
+        t_train,
+        df.filter(pl.col("season") == seasons.college_season),
+        num_rounds=best_t,
+        class_values=talent.class_values,
+    )
+    board = board.join(intervals, on="athlete_id", how="left").with_columns(
+        pl.min_horizontal("rank_lo", "rank").alias("rank_lo"),
+        pl.max_horizontal("rank_hi", "rank").alias("rank_hi"),
+    )
     top_ids = board.head(N_EXPLAIN)["athlete_id"].implode()
     pool_feats = df.filter(
         pl.col("season") == seasons.college_season, pl.col("athlete_id").is_in(top_ids)
@@ -397,6 +409,7 @@ def build(
         "college_season": seasons.college_season,
         "nba_season": seasons.nba_season,
         "nba_data_as_of": raw.nba_as_of or None,
+        "standings_as_of": raw.standings_as_of or None,
         "last_resolved_college_season": seasons.last_resolved_college_season,
     }
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
