@@ -17,7 +17,7 @@ El proyecto se actualiza solo de temporada en temporada: el año del draft se de
 (desde octubre se proyecta el draft del verano siguiente). Hoy proyecta el **draft de 2027** con la
 temporada NCAA 2026-27 y las plantillas NBA 2026-27.
 
----
+## At a glance
 
 ## Cómo funciona
 
