@@ -218,6 +218,7 @@ export interface Recommendation extends Prospect {
   fills: string[];
   value_usd: number;
   surplus_usd: number;
+  reason: string;
 }
 
 export interface TeamBoard {
@@ -251,6 +252,15 @@ export interface ModelReport {
     spearman_pick: number;
   };
   early_season: (ModelReport["talent"] & { as_of: string }) | null;
+  draft_review: {
+    draft_year: number;
+    board_date: string;
+    n_drafted_on_board: number;
+    spearman_model_vs_pick: number;
+    spearman_market_vs_pick: number;
+    lottery_in_model_top14: number;
+    lottery_in_market_top14: number;
+  } | null;
   tier_values: Record<TierKey, number>;
   importance: { feature: string; label: string; share: number }[];
   data: {

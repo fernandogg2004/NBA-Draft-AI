@@ -11,12 +11,12 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import polars as pl
 
-from nba_draft.data import college, nba
+from nba_draft.data import college, nba, schedule
 from nba_draft.ingest.bdl import API_KEY_ENV as BDL_KEY_ENV
 from nba_draft.ingest.bdl import BdlClient, refresh_standings, standings_from_games
 from nba_draft.ingest.cbd import CbdClient
@@ -42,10 +42,11 @@ class RawData:
     standings: pl.DataFrame  # current NBA standings
     nba_as_of: str = ""  # when the NBA side was pulled (ISO timestamp)
     standings_as_of: str = ""  # when the standings were last refreshed
+    games: pl.DataFrame | None = None  # college game results (opponent-adjusted strength)
 
 
 def pull_college(seasons: Seasons, cache_root: str | Path, *, offline: bool = False) -> tuple[
-    pl.DataFrame, pl.DataFrame, pl.DataFrame
+    pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame
 ]:
     cbd = CbdClient(cache_root, live_season=seasons.college_season, offline=offline)
     years = range(FIRST_COLLEGE_SEASON, seasons.college_season + 1)
@@ -56,7 +57,16 @@ def pull_college(seasons: Seasons, cache_root: str | Path, *, offline: bool = Fa
     rec = pl.concat(
         [college.parse_recruiting(cbd.recruiting(y)) for y in range(years[0] - 4, years[-1])]
     )
-    return col, ros, rec
+    log.info("college game results %d-%d", years[0], years[-1])
+    today = date.today()
+    games = pl.concat(
+        [
+            schedule.parse_games(cbd.games(y, start, end), y)
+            for y in years
+            for start, end in schedule.month_ranges(y, until=today)
+        ]
+    )
+    return col, ros, rec, games
 
 
 def pull_nba(seasons: Seasons, cache_root: str | Path, *, offline: bool = False) -> dict[
@@ -122,7 +132,7 @@ def pull_all(
     offline: bool = False,
     nba_snapshot: Path = NBA_SNAPSHOT_DIR,
 ) -> RawData:
-    col, ros, rec = pull_college(seasons, cache_root, offline=offline)
+    col, ros, rec, games = pull_college(seasons, cache_root, offline=offline)
     try:
         frames = pull_nba(seasons, cache_root, offline=offline)
         if offline and (nba_snapshot / "meta.json").exists():
@@ -139,15 +149,23 @@ def pull_all(
         # cloud-friendly free source when a key is configured.
         if os.environ.get(BDL_KEY_ENV) and not offline:
             try:
-                games = BdlClient(cache_root).season_games(seasons.draft_year - 1)
+                bdl_games = BdlClient(cache_root).season_games(seasons.draft_year - 1)
                 frames["standings"] = refresh_standings(
-                    frames["standings"], standings_from_games(games)
+                    frames["standings"], standings_from_games(bdl_games)
                 )
                 standings_as_of = datetime.now(UTC).isoformat(timespec="seconds")
-                log.info("standings refreshed from balldontlie (%d games)", len(games))
+                log.info("standings refreshed from balldontlie (%d games)", len(bdl_games))
             except Exception as bdl_exc:  # noqa: BLE001 - keep the snapshot standings
                 log.warning("balldontlie standings failed: %s", bdl_exc)
         return RawData(
-            col, ros, rec, nba_as_of=as_of, standings_as_of=standings_as_of, **frames
+            col,
+            ros,
+            rec,
+            nba_as_of=as_of,
+            standings_as_of=standings_as_of,
+            games=games,
+            **frames,
         )
-    return RawData(col, ros, rec, nba_as_of=as_of, standings_as_of=as_of, **frames)
+    return RawData(
+        col, ros, rec, nba_as_of=as_of, standings_as_of=as_of, games=games, **frames
+    )

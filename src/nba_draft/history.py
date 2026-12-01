@@ -74,3 +74,42 @@ def attach_trend(board: pl.DataFrame, history: pl.DataFrame, today: date) -> pl.
         (pl.col("rank_prev") - pl.col("rank")).alias("rank_delta"),
         pl.lit(ref.isoformat()).alias("trend_since"),
     )
+
+
+def draft_review(
+    out_dir: Path, draft_year: int, labelled: pl.DataFrame
+) -> dict[str, object] | None:
+    """How did the last pre-draft board compare with the real draft of ``draft_year``?
+
+    Uses the latest snapshot taken before draft night (late June) and the actual picks in
+    ``labelled`` (modeling table: athlete_id, season, pick_now). Returns None until both exist.
+    Rank correlations with the pick are what can be checked right away; NBA outcomes take years.
+    """
+    from scipy.stats import spearmanr
+
+    hist = load_history(out_dir, draft_year)
+    before = hist.filter(pl.col("date") < date(draft_year, 6, 20))
+    if before.height == 0:
+        return None
+    last = before["date"].max()
+    snap = before.filter(pl.col("date") == last)
+    picks = labelled.filter(
+        pl.col("season") == draft_year, pl.col("pick_now").is_not_null()
+    ).select("athlete_id", pl.col("pick_now").alias("pick"))
+    joined = snap.join(picks, on="athlete_id", how="inner")
+    if joined.height < 10:
+        return None
+    lottery = set(joined.filter(pl.col("pick") <= 14)["athlete_id"].to_list())
+    top14_model = set(snap.sort("rank").head(14)["athlete_id"].to_list())
+    top14_market = set(snap.sort("market_rank").head(14)["athlete_id"].to_list())
+    return {
+        "draft_year": draft_year,
+        "board_date": str(last),
+        "n_drafted_on_board": joined.height,
+        "spearman_model_vs_pick": round(float(spearmanr(joined["rank"], joined["pick"])[0]), 3),
+        "spearman_market_vs_pick": round(
+            float(spearmanr(joined["market_rank"], joined["pick"])[0]), 3
+        ),
+        "lottery_in_model_top14": len(lottery & top14_model),
+        "lottery_in_market_top14": len(lottery & top14_market),
+    }

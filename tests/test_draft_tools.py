@@ -203,3 +203,28 @@ def test_standings_from_balldontlie_games() -> None:
     assert new.height == 30 and new["wins"].to_list() == [1] * 30
     with pytest.raises(ValueError):
         refresh_standings(old, fresh.head(10))
+
+
+def test_draft_review(tmp_path: Path) -> None:
+    from nba_draft.history import draft_review
+
+    n = 30
+    board = pl.DataFrame(
+        {
+            "athlete_id": list(range(n)),
+            "rank": list(range(1, n + 1)),
+            "ev": [1.0] * n,
+            "market_rank": list(range(n, 0, -1)),
+            "p_rotation_plus": [0.5] * n,
+        }
+    )
+    assert draft_review(tmp_path, 2027, board) is None  # no snapshot yet
+    save_snapshot(board, tmp_path, 2027, date(2027, 6, 1))
+    save_snapshot(board, tmp_path, 2027, date(2027, 7, 1))  # after the draft: ignored
+    labelled = pl.DataFrame(
+        {"athlete_id": list(range(n)), "season": [2027] * n, "pick_now": list(range(1, n + 1))}
+    )
+    r = draft_review(tmp_path, 2027, labelled)
+    assert r is not None and r["board_date"] == "2027-06-01"
+    assert r["spearman_model_vs_pick"] == 1.0 and r["spearman_market_vs_pick"] == -1.0
+    assert r["lottery_in_model_top14"] == 14

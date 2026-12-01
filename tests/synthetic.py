@@ -183,6 +183,25 @@ def make_raw(seed: int = 0, per_class: int = 90, picks: int = 22) -> RawData:
                 }
             )
 
+    # College games: teams' strength follows the talent of their players.
+    strength = {t: float(rng.normal(0, 5)) for t in TEAMS}
+    game_rows: list[dict[str, object]] = []
+    for season in range(FIRST, DRAFT_YEAR + 1):
+        for _ in range(60):
+            h, a = rng.choice(len(TEAMS), size=2, replace=False)
+            margin = strength[TEAMS[h]] - strength[TEAMS[a]] + 3 + float(rng.normal(0, 8))
+            game_rows.append(
+                {
+                    "season": season,
+                    "date": f"{season}-01-15",
+                    "home": TEAMS[h],
+                    "away": TEAMS[a],
+                    "hp": 70.0 + max(margin, 0),
+                    "ap": 70.0 + max(-margin, 0),
+                    "neutral": False,
+                }
+            )
+
     nba = add_ebpm(pl.DataFrame(nba_rows))
     return RawData(
         college_seasons=pl.DataFrame(col_rows),
@@ -193,6 +212,7 @@ def make_raw(seed: int = 0, per_class: int = 90, picks: int = 22) -> RawData:
         player_index=pl.DataFrame(index_rows),
         nba_rosters=pl.DataFrame(roster_rows),
         standings=pl.DataFrame(standings_rows),
+        games=pl.DataFrame(game_rows),
     )
 
 

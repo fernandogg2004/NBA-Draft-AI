@@ -100,7 +100,7 @@ def team(abbr: str) -> dict[str, Any]:
 def team_board(
     abbr: str,
     pick: int | None = Query(None, ge=1, le=60),
-    fit_weight: float = Query(0.35, ge=0.0, le=2.0),
+    fit_weight: float = Query(0.15, ge=0.0, le=2.0),
     available_only: bool = True,
     limit: int = Query(25, ge=1, le=100),
     financial_weight: float = Query(0.25, ge=0.0, le=2.0),
@@ -120,10 +120,10 @@ def team_board(
 def mock(
     rounds: int = Query(1, ge=1, le=2),
     strategy: Strategy = "market",
-    fit_weight: float = Query(0.35, ge=0.0, le=2.0),
+    fit_weight: float = Query(0.0, ge=0.0, le=2.0),
     lottery: str = Query("projected", pattern="^(projected|random)$"),
     seed: int | None = Query(None, ge=0),
-    financial_weight: float = Query(0.25, ge=0.0, le=2.0),
+    financial_weight: float = Query(0.0, ge=0.0, le=2.0),
 ) -> dict[str, Any]:
     return store().mock(
         financial_weight=financial_weight,

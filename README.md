@@ -46,13 +46,15 @@ producción por 40 minutos y porcentajes de tiro con *shrinkage* hacia la media 
 normalizados por temporada (la era del triple movió todas las medias); uso, ratings, PORPAG, win
 shares; minutos y titularidades; año universitario (sobrevive a transferencias); altura y peso;
 ranking de reclutamiento y años desde el instituto (aproximación a la edad: no hay fechas de
-nacimiento para universitarios actuales); nivel del equipo y de la conferencia. En la temporada en curso se suman
-las estadísticas completas de la temporada anterior y se aplica un *shrinkage* mayor (600
-minutos ficticios), para que una racha de 8 partidos no domine. Ambos valores están ajustados con
+nacimiento para universitarios actuales); y el **nivel del equipo ajustado por rival (SRS)** y la
+media de su conferencia, calculados por mínimos cuadrados con los ~5.500 resultados de cada
+temporada. En la temporada en curso se suman las estadísticas completas de la temporada anterior
+y se aplica un *shrinkage* mayor (350 minutos ficticios), para que una racha de 8 partidos no
+domine. Ambos valores están ajustados con
 *back-tests* de principio de temporada (ver Resultados).
 
-**Modelos.** Dos modelos **ordinales** de LightGBM (un clasificador binario por umbral,
-P(nivel ≥ k), con corrección isotónica si dos umbrales se cruzan):
+**Modelos.** Dos modelos **ordinales** de LightGBM con *extra trees* (un clasificador binario por
+umbral, P(nivel ≥ k), con corrección isotónica si dos umbrales se cruzan):
 
 - **Talento**: nivel NBA futuro. El tablero se ordena por el **valor esperado** = Σ P(nivel) × VORP
   medio del nivel.
@@ -70,7 +72,16 @@ de cada habilidad en un equipo es la media de sus dos mejores especialistas y la
 por minutos de su rotación. La **necesidad** es su puesto entre los 30 equipos. El fit de un
 universitario es su perfil ponderado por esas necesidades, y la recomendación es
 `z(talento) + peso × z(fit)` entre los jugadores que el modelo de mercado no espera que se vayan
-antes del pick. El pick sale de la clasificación actual y se puede cambiar en la interfaz.
+antes del pick. El pick sale de la clasificación actual y se puede cambiar en la interfaz. Cada
+recomendación lleva una frase que explica el porqué.
+
+**¿Sirve el encaje? Validación con drafts 2010–2019.** Para 470 universitarios drafteados se
+calculó su encaje con las carencias reales del equipo que los eligió. Controlando por la posición
+del draft, el encaje **no predijo** su rendimiento NBA (correlación parcial −0,04; IC 90 % −0,11 a
++0,03) ni sus minutos, y los equipos tampoco eligieron al que mejor encajaba (51 % de las veces).
+No mide el beneficio colectivo de equilibrar la plantilla, que estos datos no permiten medir. Por
+eso el fit es un desempate: peso 0,15 por defecto en las recomendaciones y 0 en el mock de
+predicción.
 
 **Situación del equipo (fit financiero).** Con el pick fijado, el contrato de rookie cuesta lo
 mismo elija a quien elija, así que lo que cambia la decisión es qué necesita el equipo: uno que
@@ -85,8 +96,13 @@ solo decide en los equipos intermedios.
 **Orden del draft y mock.** Lotería con las probabilidades oficiales desde 2019 (cálculo exacto y
 sorteo aleatorio), picks traspasados en `config/pick_ownership.csv` (tomados del orden completo
 del draft 2027 de Tankathon; las protecciones se resuelven según la clasificación de ese día). En el mock, cada equipo elige entre los que quedan según una estrategia:
-*predicción* (como suele elegir la liga, modelo de mercado), *ideal* (modelo de talento) o mezcla,
-más su fit y su situación.
+*predicción* (como suele elegir la liga, modelo de mercado), *ideal* (modelo de talento) o mezcla;
+fit y situación del equipo se pueden añadir con sus deslizadores.
+
+**Mi tablero.** Lista personal de prospectos con notas y orden propio, guardada en el navegador.
+
+**Revisión post-draft.** Tras cada draft, la build compara la última foto del tablero anterior al
+draft con los picks reales y lo muestra en la página del modelo.
 
 **Incertidumbre del ranking.** El modelo de talento se reentrena 6 veces con el 70% de los
 jugadores de entrenamiento. Cada prospecto muestra el rango de puestos (percentiles 10–90) que
@@ -104,10 +120,10 @@ recientes con resultado NBA ya observable (2017–2019), que el modelo nunca vio
 
 | Métrica | Modelo | Referencia |
 |---|---|---|
-| AUC "llegará a jugador de rotación" (12.221 temporadas) | **0,947** | — |
-| Spearman con el VORP real, entre los drafteados (n=148) | **0,35** | 0,30 el orden real del draft |
-| Top-30 por temporada que llegaron a rotación+ | 26 | 36 la 1ª ronda real |
-| AUC "será drafteado" (mercado, 2024–2026) | **0,977** | — |
+| AUC "llegará a jugador de rotación" (12.221 temporadas) | **0,961** | — |
+| Spearman con el VORP real, entre los drafteados (n=148) | **0,36** | 0,30 el orden real del draft |
+| Top-30 por temporada que llegaron a rotación+ | 29 | 36 la 1ª ronda real |
+| AUC "será drafteado" (mercado, 2024–2026) | **0,984** | — |
 
 **¿Y a principio de temporada?** CollegeBasketballData sirve estadísticas acumuladas hasta una
 fecha, así que se puede reconstruir el tablero que se habría publicado el mismo día en temporadas
@@ -115,16 +131,32 @@ pasadas (`scripts/early_season_study.py`; el build lo recalcula para la fecha de
 
 | Fecha del tablero (test 2017–2019) | AUC | Spearman drafteados |
 |---|---|---|
-| 1 de diciembre | 0,923 | 0,30 (= orden real del draft) |
-| 1 de enero | 0,943 | 0,35 |
-| 1 de febrero | 0,948 | 0,35 |
-| temporada completa | 0,947 | 0,35 |
+| 1 de diciembre | 0,929 | 0,29 (orden real del draft: 0,30) |
+| 1 de enero | 0,951 | 0,35 |
+| 1 de febrero | 0,959 | 0,35 |
+| temporada completa | 0,961 | 0,36 |
 
 En diciembre el tablero vale lo mismo que el orden en que se acaba drafteando; desde enero rinde
 como con la temporada entera.
 
+**Cómo se mejoró el modelo (y qué no funcionó).** Cada cambio se decidió con validación cruzada
+temporal en años de desarrollo (test 2010–16), sin tocar 2017–19 hasta el final; solo se adoptó lo
+que mejoraba de forma consistente log-loss, AUC y ordenación:
+
+- Adoptado: SRS en lugar del nivel bruto de equipo (log-loss 0,19 → 0,13, AUC 0,92 → 0,95),
+  *extra trees*, más rondas de boosting, edad aproximada y suavizado de principio de temporada.
+- Probado sin mejora: trayectoria respecto a la temporada anterior, 11 combinaciones de
+  hiperparámetros, restricciones monótonas, poda de variables, papel en el equipo, nota compuesta
+  de reclutamiento, filtros de minutos, ventanas de entrenamiento más cortas y mezcla con el
+  modelo de mercado.
+- Descartado por datos defectuosos: ritmo de juego y ratings ajustados que publica la API (solo
+  desde 2014 y con escalas incoherentes).
+- Lo que queda exige datos no gratuitos o inexistentes para universitarios: tracking, scouting,
+  edad exacta, Combine durante la temporada.
+
 Lectura: con solo información pública de la temporada, el modelo **ordena a los drafteados algo
-mejor que el propio draft**. Pero los equipos aciertan más en la parte alta (entrevistas, medidas,
+mejor que el propio draft** en 2017–19; en los años de desarrollo quedó algo por debajo, así que
+la ventaja no es estable. Pero los equipos aciertan más en la parte alta (entrevistas, medidas,
 edad exacta, scouting en vídeo), así que el tablero es una segunda opinión, no un sustituto.
 `artifacts/metrics.json` guarda las métricas de cada build.
 
@@ -172,7 +204,8 @@ ordenador. El workflow `.github/workflows/refresh.yml` se ejecuta cada 8 horas (
   Cada build hecha desde un ordenador personal (donde stats.nba.com sí responde) la refresca:
   haz commit de esa carpeta de vez en cuando para tener al día la parte NBA.
 - La caché de datos de CBD y el histórico del tablero se conservan entre ejecuciones con
-  `actions/cache`.
+  `actions/cache`. Con la caché, cada ejecución gasta unas pocas llamadas a CBD (la primera,
+  ~200), dentro del plan gratuito.
 - Secretos del repositorio: `CBD_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
   y, opcional, `BALLDONTLIE_API_KEY`. Todo funciona con planes gratuitos.
 - En Vercel solo se sirve la app (polars + FastAPI). Las librerías de entrenamiento están en el
@@ -209,7 +242,7 @@ mypy              # strict
 src/nba_draft/
   settings.py   temporadas (derivadas de la fecha), rutas, umbrales
   ingest/       clientes con caché de CollegeBasketballData y stats.nba.com
-  data/         parsers, eBPM/VORP, enlace universidad↔NBA, etiquetas
+  data/         parsers, eBPM/VORP, enlace universidad↔NBA, etiquetas, SRS de equipos
   features.py   variables por temporada universitaria
   models.py     modelos ordinales LightGBM (talento y mercado)
   evaluate.py   evaluación temporal
@@ -226,7 +259,7 @@ src/nba_draft/
   service.py    consultas sobre los artifacts (lo usa la API)
 api/main.py     FastAPI (también sirve el frontend compilado)
 frontend/       React + Vite + Tailwind (Tablero, Jugador, Equipos, Mock draft, Comparar,
-                Modelo); e2e/ = test de humo en navegador
+                Mi tablero, Modelo); e2e/ = test de humo en navegador
 config/         convenio (cba.toml), picks traspasados y masa salarial (editables)
 scripts/        back-test de principio de temporada y artefactos sintéticos para el e2e
 tests/          pytest (datos sintéticos, sin red)

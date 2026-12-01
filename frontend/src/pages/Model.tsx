@@ -61,6 +61,32 @@ export function ModelPage() {
         </Card>
       )}
 
+      <Card>
+        <SectionLabel>¿Sirve el encaje con el equipo? (validación con drafts 2010–2019)</SectionLabel>
+        <p className="mt-2 font-body-sm text-[14px] leading-relaxed text-on-surface-variant">
+          Para 470 jugadores universitarios drafteados se calculó su encaje con las carencias reales
+          del equipo que los eligió. Controlando por la posición del draft, ese encaje <b className="text-on-surface">no
+          predijo</b> su rendimiento NBA (correlación −0,04; intervalo del 90 %: −0,11 a +0,03) ni sus
+          minutos, y los equipos tampoco eligieron al que mejor encajaba (51 % de las veces, como una
+          moneda). Lo que no se puede medir así es el beneficio colectivo de equilibrar la plantilla. Por
+          eso el fit pesa poco por defecto (0,15) y en el mock de predicción empieza en 0.
+        </p>
+      </Card>
+
+      {data.draft_review && (
+        <Card>
+          <SectionLabel>Revisión del draft {data.draft_review.draft_year}</SectionLabel>
+          <p className="mt-2 font-body-sm text-[14px] leading-relaxed text-on-surface-variant">
+            Tablero del {data.draft_review.board_date} frente al draft real (
+            {data.draft_review.n_drafted_on_board} drafteados): Spearman con el pick del modelo de
+            talento {data.draft_review.spearman_model_vs_pick.toFixed(2)} y del de mercado{" "}
+            {data.draft_review.spearman_market_vs_pick.toFixed(2)}. De la lotería real, el top 14 del
+            modelo acertó {data.draft_review.lottery_in_model_top14} y el del mercado{" "}
+            {data.draft_review.lottery_in_market_top14}. El rendimiento NBA se sabrá en unos años.
+          </p>
+        </Card>
+      )}
+
       <div className="grid gap-card-gap lg:grid-cols-2">
         <Card>
           <SectionLabel>Qué predice</SectionLabel>

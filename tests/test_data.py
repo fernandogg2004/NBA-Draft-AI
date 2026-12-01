@@ -228,7 +228,7 @@ def test_nba_falls_back_to_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     snap = tmp_path / "snap"
     as_of = pull.save_nba_snapshot(frames, snap, "2026-27")
     empty = pl.DataFrame({"x": [0]})
-    monkeypatch.setattr(pull, "pull_college", lambda *a, **k: (empty, empty, empty))
+    monkeypatch.setattr(pull, "pull_college", lambda *a, **k: (empty, empty, empty, empty))
 
     def blocked(*a: object, **k: object) -> None:
         raise TimeoutError("stats.nba.com unreachable")
@@ -238,3 +238,24 @@ def test_nba_falls_back_to_snapshot(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert raw.nba_as_of == as_of and raw.standings.height == 1
     with pytest.raises(TimeoutError):  # no snapshot to fall back on -> the error surfaces
         pull.pull_all(Seasons(2027), tmp_path, nba_snapshot=tmp_path / "none")
+
+
+def test_srs_recovers_margins() -> None:
+    from nba_draft.data.schedule import month_ranges, srs_table
+
+    games = pl.DataFrame(
+        {
+            "season": [2020] * 6,
+            "home": ["A", "B", "C", "A", "B", "C"],
+            "away": ["B", "C", "A", "C", "A", "B"],
+            "hp": [80.0, 75.0, 70.0, 85.0, 70.0, 70.0],
+            "ap": [70.0, 70.0, 80.0, 70.0, 80.0, 75.0],
+            "neutral": [True] * 6,
+        }
+    )
+    r = dict(srs_table(games, ridge=1e-6).select("team", "srs").iter_rows())
+    assert r["A"] > r["B"] > r["C"]
+    assert abs(sum(r.values())) < 1e-6
+    ranges = month_ranges(2024)
+    assert ranges[0][0] == date(2023, 11, 1) and ranges[3][1] == date(2024, 2, 29)
+    assert len(month_ranges(2027, until=date(2026, 12, 1))) == 2

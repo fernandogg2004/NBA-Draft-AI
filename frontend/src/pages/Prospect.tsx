@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { classYear, height, num, pctInt, rate3 } from "../lib/format";
 import { likelyRole, TIER_COLOR, tierSlices } from "../lib/tiers";
 import { SKILL_KEYS, SKILL_SHORT, TIER_LABELS, type Driver, type Prospect } from "../lib/types";
+import { useMyBoard } from "../lib/myboard";
 import { useAsync } from "../lib/useAsync";
 
 const DRAFT_BUCKETS: { key: keyof Prospect; label: string }[] = [
@@ -29,6 +30,7 @@ function driverValue(d: Driver): string {
 export function ProspectPage() {
   const { id } = useParams();
   const { data, loading, error, reload } = useAsync(() => api.prospect(Number(id)), [id]);
+  const myBoard = useMyBoard();
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data || loading) return <Loading />;
   const { prospect: p, drivers, comps, history } = data;
@@ -49,12 +51,24 @@ export function ProspectPage() {
           </>
         }
         actions={
+          <>
+          <button
+            onClick={() =>
+              myBoard.has(p.athlete_id)
+                ? myBoard.remove(p.athlete_id)
+                : myBoard.add({ athlete_id: p.athlete_id, name: p.name, team: p.team })
+            }
+            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+          >
+            {myBoard.has(p.athlete_id) ? "✓ En mi tablero" : "Añadir a mi tablero"}
+          </button>
           <Link
             to="/board"
             className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
           >
             ← Tablero
           </Link>
+          </>
         }
       />
 

@@ -26,7 +26,7 @@ from nba_draft.early import early_metrics, snapshot, snapshot_date
 from nba_draft.evaluate import evaluate_market, evaluate_talent
 from nba_draft.features import FEATURES, build_features
 from nba_draft.fit import draft_order, team_coverage, team_needs
-from nba_draft.history import attach_trend, load_history, save_snapshot
+from nba_draft.history import attach_trend, draft_review, load_history, save_snapshot
 from nba_draft.ingest.cbd import CbdClient, MissingApiKeyError
 from nba_draft.models import (
     OrdinalModel,
@@ -57,7 +57,11 @@ N_COMPS = 5
 def modeling_table(raw: RawData, seasons: Seasons) -> pl.DataFrame:
     """Features + labels for every college player-season with enough minutes."""
     feats = build_features(
-        raw.college_seasons, raw.rosters, raw.recruiting, live_season=seasons.college_season
+        raw.college_seasons,
+        raw.rosters,
+        raw.recruiting,
+        live_season=seasons.college_season,
+        games=raw.games,
     )
     links = link_athletes(raw.college_seasons, nba_candidates(raw.player_index, raw.draft))
     labels = label_seasons(
@@ -162,8 +166,8 @@ def score_pool(
         "fg3a_now",
         "ft_pct_now",
         "used_prev_season",
-        "team_strength",
-        "conf_strength",
+        "srs",
+        "conf_srs",
     ]
     return pool.select(keep)
 
@@ -302,7 +306,7 @@ def early_season_check(
         return None
     try:
         cbd = CbdClient(DATA_DIR, offline=offline)
-        snaps = {s: snapshot(cbd, s, c) for s, c in cutoffs.items() if c is not None}
+        snaps = {s: (c, snapshot(cbd, s, c)) for s, c in cutoffs.items() if c is not None}
     except (FileNotFoundError, MissingApiKeyError) as exc:
         log.warning("early-season check skipped: %s", exc)
         return None
@@ -388,6 +392,7 @@ def build(
         "talent": m_talent,
         "market": m_market,
         "early_season": m_early,
+        "draft_review": draft_review(out_dir, seasons.last_draft, df),
         "tier_values": talent.class_values,
         "importance": importance(talent),
         "data": {
