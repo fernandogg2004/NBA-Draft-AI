@@ -49,7 +49,7 @@ export function TeamsPage() {
   const current = abbr ?? teams.data?.[0]?.team_abbr;
 
   const [pick, setPick] = useState<number | "">("");
-  const [fitWeight, setFitWeight] = useState(0.35);
+  const [fitWeight, setFitWeight] = useState(0.15);
   const [availableOnly, setAvailableOnly] = useState(true);
   const [finWeight, setFinWeight] = useState(0.25);
   useEffect(() => setPick(""), [current]);
@@ -166,7 +166,8 @@ export function TeamsPage() {
                   className="mt-2 w-full accent-[#ff6a2c]"
                 />
                 <span className="font-body-sm text-[11px] text-on-surface-variant">
-                  0 = mejor talento disponible · 1 = talento y fit pesan igual
+                  0 = mejor talento disponible · 1 = talento y fit pesan igual. En drafts pasados el
+                  encaje no predijo mejor rendimiento: úsalo como desempate.
                 </span>
               </label>
               <label className="block">
@@ -246,6 +247,9 @@ export function TeamsPage() {
                     </Link>
                     <p className="font-body-sm text-[12px] text-on-surface-variant">
                       {r.team} · {classYear(r.class_year)} · {r.pos_group} · {height(r.height_in)}
+                    </p>
+                    <p className="mt-0.5 max-w-[420px] font-body-sm text-[11px] leading-snug text-on-surface-variant/80">
+                      {r.reason}
                     </p>
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px]">

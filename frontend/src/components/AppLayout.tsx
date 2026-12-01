@@ -9,6 +9,7 @@ const NAV = [
   { to: "/teams", icon: "groups", label: "Equipos" },
   { to: "/mock", icon: "format_list_numbered", label: "Mock draft" },
   { to: "/compare", icon: "compare_arrows", label: "Comparar" },
+  { to: "/my-board", icon: "bookmark", label: "Mi tablero" },
   { to: "/model", icon: "insights", label: "Modelo" },
 ];
 

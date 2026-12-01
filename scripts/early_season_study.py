@@ -31,7 +31,9 @@ def main() -> None:
     full, _, model = evaluate_talent(df, last)
     cbd = CbdClient(DATA_DIR)
 
-    valid = {s: snapshot(cbd, s, date(s - 1, 12, 1)) for s in (last - 4, last - 3)}
+    valid = {
+        s: (date(s - 1, 12, 1), snapshot(cbd, s, date(s - 1, 12, 1))) for s in (last - 4, last - 3)
+    }
     grid = tune_live_smoothing(model, raw, df, valid)
     best = max(grid, key=lambda g: (g["spearman_drafted_model"], g["auc_rotation_plus"]))
     print("validation grid (1 Dec):")
@@ -47,7 +49,9 @@ def main() -> None:
     cutoffs = {"1 dic": (12, 1, -1), "1 ene": (1, 1, 0), "1 feb": (2, 1, 0)}
     report = {"full_season": {k: full[k] for k in KEYS}, "smoothing": smoothing, "test": {}}
     for label, (m, d, off) in cutoffs.items():
-        snaps = {s: snapshot(cbd, s, date(s + off, m, d)) for s in test_seasons}
+        snaps = {
+            s: (date(s + off, m, d), snapshot(cbd, s, date(s + off, m, d))) for s in test_seasons
+        }
         res = early_metrics(model, raw, df, snaps, **smoothing)
         report["test"][label] = {k: res[k] for k in KEYS}
     report["grid"] = [{k: g[k] for k in ("live_shrink", "prev_weight", *KEYS)} for g in grid]

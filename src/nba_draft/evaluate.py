@@ -61,9 +61,13 @@ def talent_metrics(model: OrdinalModel, test: pl.DataFrame) -> dict[str, Any]:
         ts = test.filter(pl.col("season") == s)
         hits_model += int(ts.sort("ev", descending=True).head(30)["tier"].is_in(GOOD_TIERS).sum())
         hits_draft += int(ts.filter(pl.col("pick_now") <= 30)["tier"].is_in(GOOD_TIERS).sum())
+    idx = {k: i for i, k in enumerate(TIER_LABELS)}
+    y = np.array([idx[t] for t in test["tier"].to_list()])
+    logloss = float(-np.mean(np.log(np.clip(proba[np.arange(len(y)), y], 1e-12, 1.0))))
     return {
         "test_seasons": seasons,
         "n_test_rows": test.height,
+        "tier_logloss": round(logloss, 5),
         "n_test_drafted": drafted.height,
         "auc_rotation_plus": round(float(roc_auc_score(good, ev)), 4),
         "ece_rotation_plus": _ece(p_good, good.astype(float)),

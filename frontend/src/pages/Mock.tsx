@@ -8,7 +8,8 @@ import type { MockStrategy } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 
 const STRATEGY_HELP: Record<MockStrategy, string> = {
-  market: "Predicción: los equipos eligen como suele hacerlo la liga (modelo de mercado) más su encaje.",
+  market:
+    "Predicción: los equipos eligen como suele hacerlo la liga (modelo de mercado). En drafts pasados los equipos no eligieron según el encaje, así que su peso empieza en 0.",
   model: "Ideal: cada equipo elige al de más valor NBA proyectado según el modelo de talento, más su encaje.",
   blend: "Mezcla: media de mercado y talento, más el encaje.",
 };
@@ -22,7 +23,7 @@ export function MockPage() {
       ? params.get("strategy")
       : "market") as MockStrategy,
   );
-  const [fitWeight, setFitWeight] = useState(Number(params.get("fit") ?? 0.35) || 0);
+  const [fitWeight, setFitWeight] = useState(Number(params.get("fit") ?? 0) || 0);
   const [lottery, setLottery] = useState<"projected" | "random">(
     params.get("lottery") === "random" ? "random" : "projected",
   );

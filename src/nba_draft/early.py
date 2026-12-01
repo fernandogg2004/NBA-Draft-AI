@@ -42,6 +42,7 @@ def early_features(
     raw: RawData,
     season: int,
     snap: pl.DataFrame,
+    cutoff: date,
     *,
     live_shrink: float = LIVE_SHRINK_MINUTES,
     prev_weight: float = PREV_SEASON_WEIGHT,
@@ -52,11 +53,19 @@ def early_features(
     )
     cols = raw.college_seasons.columns
     seasons = pl.concat([hist, snap.select(cols).cast(raw.college_seasons.schema)])
+    games = None
+    if raw.games is not None:
+        # Only the games already played on the snapshot date shape the team strength.
+        played = raw.games.filter(
+            (pl.col("season") != season) | (pl.col("date") <= cutoff.isoformat())
+        )
+        games = played.filter(pl.col("season").is_between(season - HISTORY_SEASONS, season))
     feats = build_features(
         seasons,
         raw.rosters,
         raw.recruiting,
         live_season=season,
+        games=games,
         live_shrink=live_shrink,
         prev_weight=prev_weight,
     )
@@ -67,14 +76,14 @@ def early_metrics(
     model: OrdinalModel,
     raw: RawData,
     labelled: pl.DataFrame,
-    snaps: dict[int, pl.DataFrame],
+    snaps: dict[int, tuple[date, pl.DataFrame]],
     **smoothing: float,
 ) -> dict[str, Any]:
     """Talent metrics of the snapshot boards, labelled with what the players became."""
     labels = labelled.select("athlete_id", "season", "tier", "pick_now", "vorp_window")
     parts = [
-        early_features(raw, s, snap, **smoothing).join(labels, on=["athlete_id", "season"])
-        for s, snap in snaps.items()
+        early_features(raw, s, snap, cutoff, **smoothing).join(labels, on=["athlete_id", "season"])
+        for s, (cutoff, snap) in snaps.items()
     ]
     return talent_metrics(model, pl.concat(parts, how="diagonal_relaxed"))
 
@@ -83,7 +92,7 @@ def tune_live_smoothing(
     model: OrdinalModel,
     raw: RawData,
     labelled: pl.DataFrame,
-    snaps: dict[int, pl.DataFrame],
+    snaps: dict[int, tuple[date, pl.DataFrame]],
     shrinks: tuple[float, ...] = (150.0, 350.0, 600.0, 1000.0),
     weights: tuple[float, ...] = (0.25, 0.5, 1.0),
 ) -> list[dict[str, Any]]:

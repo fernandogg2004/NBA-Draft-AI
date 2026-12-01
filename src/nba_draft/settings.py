@@ -96,7 +96,8 @@ DRAFT_LABELS: tuple[str, ...] = ("undrafted", "second_round", "late_first", "lot
 SHRINK_MINUTES = 150.0  # pseudo-minutes of population prior blended into low-minute rate stats
 # The season in progress is a few games old: shrink harder so 8-game hot streaks don't dominate,
 # and pool returning players with last season. Tuned on 1-December snapshots of the validation
-# seasons (scripts/early_season_study.py): 600 pseudo-minutes and full weight on last season.
-LIVE_SHRINK_MINUTES = 600.0
+# seasons (scripts/early_season_study.py), re-tuned after the SRS + extra-trees model: 350
+# pseudo-minutes and full weight on last season.
+LIVE_SHRINK_MINUTES = 350.0
 PREV_SEASON_WEIGHT = 1.0
 MIN_MINUTES_POOL = 60.0  # minimum minutes for a player-season to enter training / the board

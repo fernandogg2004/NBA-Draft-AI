@@ -73,6 +73,15 @@ class CbdClient:
         }
         return self._get("/stats/player/season", params, live=False)
 
+    def games(self, season: int, start: date, end: date) -> str:
+        """Game results between two dates (the API returns at most 3,000 games per call)."""
+        params = {
+            "season": str(season),
+            "startDateRange": start.isoformat(),
+            "endDateRange": end.isoformat(),
+        }
+        return self._get("/games", params, live=season == self.live_season)
+
     def rosters(self, season: int) -> str:
         return self._get("/teams/roster", {"season": str(season)}, live=season == self.live_season)
 

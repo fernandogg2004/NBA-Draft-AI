@@ -38,6 +38,8 @@ PARAMS: dict[str, object] = {
     "bagging_fraction": 0.8,
     "bagging_freq": 1,
     "lambda_l2": 5.0,
+    # Randomised split thresholds: better on every dev metric (log-loss, AUC, ranking).
+    "extra_trees": True,
     "verbose": -1,
     "seed": 42,
     "num_threads": 0,
@@ -153,8 +155,10 @@ def fit_ordinal_model(
     labels: tuple[str, ...],
     *,
     valid: pl.DataFrame | None = None,
-    num_rounds: int | list[int] = 800,
+    num_rounds: int | list[int] = 2000,
     class_values: dict[str, float] | None = None,
+    features: tuple[str, ...] = FEATURES,
+    params: dict[str, object] | None = None,
 ) -> tuple[OrdinalModel, list[int]]:
     """Train one booster per threshold; with ``valid`` early-stop each one.
 
@@ -162,11 +166,12 @@ def fit_ordinal_model(
     """
     if {"season", "athlete_id"} <= set(train.columns):  # deterministic row order
         train = train.sort("season", "athlete_id")
-    x_tr = np.asarray(train.select(FEATURES).to_numpy(), dtype=float)
+    x_tr = np.asarray(train.select(features).to_numpy(), dtype=float)
     lvl_tr = _level(train, label_col, labels)
-    x_va = None if valid is None else np.asarray(valid.select(FEATURES).to_numpy(), dtype=float)
+    x_va = None if valid is None else np.asarray(valid.select(features).to_numpy(), dtype=float)
     lvl_va = None if valid is None else _level(valid, label_col, labels)
     rounds = num_rounds if isinstance(num_rounds, list) else [num_rounds] * (len(labels) - 1)
+    cfg = {**PARAMS, **(params or {})}
     boosters: list[lgb.Booster] = []
     best: list[int] = []
     for k in range(1, len(labels)):
@@ -177,7 +182,7 @@ def fit_ordinal_model(
             valid_sets = [lgb.Dataset(x_va, label=(lvl_va >= k).astype(float))]
             callbacks = [lgb.early_stopping(50, verbose=False)]
         booster = lgb.train(
-            PARAMS,
+            cfg,
             dtrain,
             num_boost_round=rounds[k - 1],
             valid_sets=valid_sets,
@@ -185,10 +190,10 @@ def fit_ordinal_model(
         )
         n = int(booster.best_iteration or rounds[k - 1])
         if valid_sets:  # refit on train only with the chosen size
-            booster = lgb.train(PARAMS, dtrain, num_boost_round=n)
+            booster = lgb.train(cfg, dtrain, num_boost_round=n)
         boosters.append(booster)
         best.append(n)
-    return OrdinalModel(labels, boosters, FEATURES, class_values or {}), best
+    return OrdinalModel(labels, boosters, features, class_values or {}), best
 
 
 def tier_values(train: pl.DataFrame) -> dict[str, float]:

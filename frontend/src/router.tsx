@@ -9,6 +9,7 @@ const ProspectPage = lazy(() => import("./pages/Prospect").then((m) => ({ defaul
 const TeamsPage = lazy(() => import("./pages/Teams").then((m) => ({ default: m.TeamsPage })));
 const MockPage = lazy(() => import("./pages/Mock").then((m) => ({ default: m.MockPage })));
 const ComparePage = lazy(() => import("./pages/Compare").then((m) => ({ default: m.ComparePage })));
+const MyBoardPage = lazy(() => import("./pages/MyBoard").then((m) => ({ default: m.MyBoardPage })));
 const ModelPage = lazy(() => import("./pages/Model").then((m) => ({ default: m.ModelPage })));
 
 const page = (el: ReactNode) => <Suspense fallback={<Loading />}>{el}</Suspense>;
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { path: "teams/:abbr", element: page(<TeamsPage />) },
       { path: "mock", element: page(<MockPage />) },
       { path: "compare", element: page(<ComparePage />) },
+      { path: "my-board", element: page(<MyBoardPage />) },
       { path: "model", element: page(<ModelPage />) },
       { path: "*", element: <Navigate to="/board" replace /> },
     ],

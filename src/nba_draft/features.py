@@ -17,6 +17,7 @@ from __future__ import annotations
 import polars as pl
 
 from nba_draft.data.college import COUNT_COLS
+from nba_draft.data.schedule import srs_table
 from nba_draft.settings import LIVE_SHRINK_MINUTES, PREV_SEASON_WEIGHT, SHRINK_MINUTES
 from nba_draft.utils import name_key, school_key
 
@@ -59,8 +60,8 @@ FEATURES: tuple[str, ...] = (
     "rec_rank",
     "rec_stars",
     "hs_years",
-    "team_strength",
-    "conf_strength",
+    "srs",
+    "conf_srs",
     "pos_code",
 )
 FEATURE_LABELS_ES: dict[str, str] = {
@@ -97,8 +98,8 @@ FEATURE_LABELS_ES: dict[str, str] = {
     "rec_stars": "Estrellas (recruit)",
     "hs_years": "Años desde el instituto (edad)",
     "is_international": "Internacional",
-    "team_strength": "Nivel del equipo",
-    "conf_strength": "Nivel de la conferencia",
+    "srs": "Nivel del equipo (SRS)",
+    "conf_srs": "Nivel de la conferencia (SRS)",
     "pos_code": "Posición",
 }
 # Lower is better for these rate features (for display: flip the sign of the z-score).
@@ -226,19 +227,16 @@ def _season_norms(df: pl.DataFrame, live_season: int | None) -> pl.DataFrame:
     return norms
 
 
-def _team_context(df: pl.DataFrame) -> pl.DataFrame:
-    """Team strength (minutes-weighted player net rating) and its conference average."""
-    team = df.group_by("season", "team", maintain_order=True).agg(
-        ((pl.col("ortg") - pl.col("drtg")) * pl.col("minutes"))
-        .sum()
-        .truediv(pl.col("minutes").sum())
-        .alias("team_strength"),
-        pl.col("conference").first(),
-    )
-    team = team.with_columns(
-        pl.col("team_strength").mean().over("season", "conference").alias("conf_strength")
-    )
-    return df.join(team.drop("conference"), on=["season", "team"], how="left")
+def _team_context(df: pl.DataFrame, games: pl.DataFrame | None) -> pl.DataFrame:
+    """Opponent-adjusted team strength (SRS) and its conference average."""
+    if games is None or games.height == 0:
+        return df.with_columns(
+            pl.lit(None, dtype=pl.Float64).alias("srs"),
+            pl.lit(None, dtype=pl.Float64).alias("conf_srs"),
+        )
+    srs = srs_table(games)
+    out = df.join(srs, on=["season", "team"], how="left")
+    return out.with_columns(pl.col("srs").mean().over("season", "conference").alias("conf_srs"))
 
 
 def _same_school(a: str | None, b: str | None) -> bool:
@@ -302,6 +300,7 @@ def build_features(
     recruiting: pl.DataFrame,
     *,
     live_season: int | None = None,
+    games: pl.DataFrame | None = None,
     live_shrink: float = LIVE_SHRINK_MINUTES,
     prev_weight: float = PREV_SEASON_WEIGHT,
 ) -> pl.DataFrame:
@@ -337,7 +336,7 @@ def build_features(
         .alias("is_international"),
     )
     df = _rates(df, live_season, live_shrink)
-    df = _team_context(df)
+    df = _team_context(df, games)
     df = _attach_recruiting(df, recruiting)
     norms = _season_norms(df, live_season)
     df = df.join(norms, on="season", how="left").with_columns(

@@ -35,6 +35,33 @@ SORTS = {"ev": ("ev", True), "market": ("market_rank", False), "name": ("name", 
 DEFAULT_FINANCIAL_WEIGHT = 0.25
 
 
+def _pct(v: float) -> str:
+    return "<1%" if 0 < v < 0.01 else f"{round(v * 100)}%"
+
+
+def recommendation_reason(
+    r: dict[str, Any], covered: list[str], team: dict[str, Any], mode: str
+) -> str:
+    """One plain-language sentence: why this prospect for this team."""
+    lead = (
+        f"#{r['rank']} en talento ({_pct(r['p_rotation_plus'])} de ser rotación o más, "
+        f"{_pct(r['p_star'])} de estrella)"
+    )
+    if mode == "rebuild" and r["p_star"] >= 0.02:
+        lead += "; techo alto, que es lo que prima un equipo en reconstrucción"
+    elif mode == "contender" and r["p_rotation_plus"] >= 0.3:
+        lead += "; perfil fiable para un equipo que compite"
+    if covered:
+        holes = ", ".join(
+            f"{SKILL_LABELS_ES[s].lower()} (el equipo es {team[f'rank_{s}']}º de 30)"
+            for s in covered
+        )
+        lead += f". Cubre {holes}"
+    if not r.get("likely_available", True):
+        lead += ". Ojo: el mercado lo sitúa antes de este pick"
+    return lead + "."
+
+
 class NotFoundError(LookupError):
     pass
 
@@ -280,7 +307,9 @@ class Store:
         )
         rows = []
         for r in recs.to_dicts():
-            r["fills"] = [SKILL_LABELS_ES[s] for s in fills(r, needs)]
+            covered = fills(r, needs)
+            r["fills"] = [SKILL_LABELS_ES[s] for s in covered]
+            r["reason"] = recommendation_reason(r, covered, t, fin["mode"])
             rows.append(r)
         return {
             "team": t["team_abbr"],
@@ -300,10 +329,10 @@ class Store:
         *,
         rounds: int = 1,
         strategy: Strategy = "market",
-        fit_weight: float = DEFAULT_FIT_WEIGHT,
+        fit_weight: float = 0.0,
         lottery: str = "projected",
         seed: int | None = None,
-        financial_weight: float = DEFAULT_FINANCIAL_WEIGHT,
+        financial_weight: float = 0.0,
     ) -> dict[str, Any]:
         """Full mock draft. lottery="random" draws a lottery (``seed`` makes it repeatable)."""
         order = None

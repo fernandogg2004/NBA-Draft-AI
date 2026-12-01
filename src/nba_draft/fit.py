@@ -17,7 +17,9 @@ from nba_draft.financial import Mode, mode_preference
 from nba_draft.skills import SKILLS
 
 ROTATION_SIZE = 9
-DEFAULT_FIT_WEIGHT = 0.35
+# Backtest on 2010-19 picks: fit did not predict the player's own NBA value beyond his draft
+# slot, nor which player teams chose. It stays as a light tiebreaker, not a driver.
+DEFAULT_FIT_WEIGHT = 0.15
 
 
 def team_coverage(players: pl.DataFrame) -> pl.DataFrame:
