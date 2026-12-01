@@ -1,183 +1,233 @@
-# NBA Draft AI — draft decision support with leakage-safe evaluation
+# NBA Draft AI
 
 [![CI](https://github.com/fernandogg2004/NBA-Draft-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/fernandogg2004/NBA-Draft-AI/actions/workflows/ci.yml)
 
-A decision-support system that ranks NBA draft prospects by expected NBA value, attaches calibrated
-uncertainty to every projection and explains each recommendation — evaluated on a locked temporal
-holdout so that the reported performance is honest.
+Herramienta de apoyo para el draft de la NBA. Responde dos preguntas sobre los jugadores
+universitarios **de la temporada en curso**:
 
-## The problem
+1. **¿Quién va a ser bueno en la NBA?** Un modelo de talento proyecta en qué tipo de jugador NBA
+   se convertirá cada universitario (sin NBA / marginal / rotación / titular / estrella).
+2. **¿Quién le conviene a mi equipo?** Para cada uno de los 30 equipos, detecta qué le falta a su
+   rotación actual y recomienda a los mejores universitarios **disponibles en su pick**,
+   combinando talento, encaje y la situación del equipo (compitiendo o reconstruyendo).
+3. **¿Cómo puede salir el draft?** Un **mock draft** completo (1 o 2 rondas) en el que cada equipo
+   elige por orden, con la lotería sorteada o por balance y los picks traspasados.
 
-Draft models are easy to make look good and hard to make useful. Typical failure modes are data
-leakage (using information that only exists after the draft), survivorship bias (NBA statistics
-only exist for players who made it), era effects and very small samples. This project builds the
-whole pipeline — ingestion, labels, features, models, uncertainty, serving — around those traps,
-and asks a precise question: **do public pre-draft data add ranking signal beyond the draft order
-itself, which already aggregates the judgment of 30 front offices?**
+El proyecto se actualiza solo de temporada en temporada: el año del draft se deduce de la fecha
+(desde octubre se proyecta el draft del verano siguiente). Hoy proyecta el **draft de 2027** con la
+temporada NCAA 2026-27 y las plantillas NBA 2026-27.
 
-## At a glance
+---
 
-| | |
+## Cómo funciona
+
+```
+CollegeBasketballData ─┐                         ┌─ modelo de TALENTO ──┐
+  (stats, plantillas,   ├─ variables por temporada ┤                      ├─ tablero 2027
+   ranking de recruits) │   universitaria          └─ modelo de MERCADO ──┘      │
+stats.nba.com ──────────┴─ etiquetas: qué fue cada                               │
+  (draft, temporadas,       jugador en la NBA          plantillas NBA actuales ──┴─ fit por equipo
+   plantillas, clasif.)
+```
+
+**Unidad de análisis:** cada temporada universitaria de cada jugador de NCAA D-I desde 2006
+(~89.000). Cada una lleva el resultado NBA que ese jugador tuvo después.
+
+**Etiquetas.** Se enlaza a cada universitario con su ficha NBA (nombre + ventana temporal +
+universidad para desempatar; 98% de los picks universitarios enlazados) y se mide su **VORP en
+las 4 primeras temporadas NBA**. El VORP se calcula sobre un eBPM propio (box plus-minus estimado a
+partir del box score, centrado por temporada y escalado a la dispersión del BPM real), porque el
+BPM de Basketball-Reference no se puede obtener legalmente. Niveles: menos de 500 minutos = *sin NBA*,
+VORP < 1 = *marginal*, < 4 = *rotación*, < 10 = *titular*, ≥ 10 = *estrella*. Los jugadores que no
+llegan también cuentan, así que no hay sesgo de supervivencia.
+
+**Variables** (solo lo que se sabe *durante* la temporada universitaria: sin pick, sin Combine):
+producción por 40 minutos y porcentajes de tiro con *shrinkage* hacia la media de su posición,
+normalizados por temporada (la era del triple movió todas las medias); uso, ratings, PORPAG, win
+shares; minutos y titularidades; año universitario (sobrevive a transferencias); altura y peso;
+ranking de reclutamiento y años desde el instituto (aproximación a la edad: no hay fechas de
+nacimiento para universitarios actuales); nivel del equipo y de la conferencia. En la temporada en curso se suman
+las estadísticas completas de la temporada anterior y se aplica un *shrinkage* mayor (600
+minutos ficticios), para que una racha de 8 partidos no domine. Ambos valores están ajustados con
+*back-tests* de principio de temporada (ver Resultados).
+
+**Modelos.** Dos modelos **ordinales** de LightGBM (un clasificador binario por umbral,
+P(nivel ≥ k), con corrección isotónica si dos umbrales se cruzan):
+
+- **Talento**: nivel NBA futuro. El tablero se ordena por el **valor esperado** = Σ P(nivel) × VORP
+  medio del nivel.
+- **Mercado**: dónde cae el jugador en el draft siguiente (lotería / 1ª ronda / 2ª ronda / no
+  drafteado). Sustituye al consenso de mock drafts y sirve para estimar quién sigue disponible en
+  cada pick.
+
+Explicaciones por jugador: TreeSHAP de LightGBM trasladado al valor esperado. Comparables:
+temporadas universitarias históricas más parecidas (estilo + producción) y en qué acabaron.
+
+**Fit por equipo.** Siete habilidades en percentiles de box score (anotación, tiro exterior,
+creación/pase, rebote, protección del aro, defensa exterior vía robos, físico). Los jugadores NBA
+se miden contra jugadores NBA y los universitarios contra universitarios drafteados. La cobertura
+de cada habilidad en un equipo es la media de sus dos mejores especialistas y la media ponderada
+por minutos de su rotación. La **necesidad** es su puesto entre los 30 equipos. El fit de un
+universitario es su perfil ponderado por esas necesidades, y la recomendación es
+`z(talento) + peso × z(fit)` entre los jugadores que el modelo de mercado no espera que se vayan
+antes del pick. El pick sale de la clasificación actual y se puede cambiar en la interfaz.
+
+**Situación del equipo (fit financiero).** Con el pick fijado, el contrato de rookie cuesta lo
+mismo elija a quien elija, así que lo que cambia la decisión es qué necesita el equipo: uno que
+compite (buen balance o masa salarial por encima del impuesto) prima la **fiabilidad**
+(P(rotación+)); uno que reconstruye prima el **techo** (P(titular+) y P(estrella)). Se suma como
+`peso × z(preferencia)`. También se muestran el coste del contrato del pick y el valor esperado
+en $ (orientativo). Cifras del convenio en `config/cba.toml` (2027-28 proyectadas) y masa salarial
+opcional en `config/team_payroll.csv`.
+
+**Orden del draft y mock.** Lotería con las probabilidades oficiales desde 2019 (cálculo exacto y
+sorteo aleatorio), picks traspasados en `config/pick_ownership.csv` (no hay API gratuita: se
+mantiene a mano). En el mock, cada equipo elige entre los que quedan según una estrategia:
+*predicción* (como suele elegir la liga, modelo de mercado), *ideal* (modelo de talento) o mezcla,
+más su fit y su situación.
+
+**Histórico.** Cada build guarda una foto del tablero en `artifacts/history/`. El tablero muestra
+cuántos puestos ha subido o bajado cada jugador en ~7 días y la ficha muestra su evolución.
+
+## Resultados (evaluación temporal honesta)
+
+Se entrena con temporadas antiguas, se ajusta en las dos siguientes y se mide en las tres más
+recientes con resultado NBA ya observable (2017–2019), que el modelo nunca vio. Valores de la
+última build:
+
+| Métrica | Modelo | Referencia |
+|---|---|---|
+| AUC "llegará a jugador de rotación" (12.221 temporadas) | **0,947** | — |
+| Spearman con el VORP real, entre los drafteados (n=148) | **0,35** | 0,30 el orden real del draft |
+| Top-30 por temporada que llegaron a rotación+ | 26 | 36 la 1ª ronda real |
+| AUC "será drafteado" (mercado, 2024–2026) | **0,977** | — |
+
+**¿Y a principio de temporada?** CollegeBasketballData sirve estadísticas acumuladas hasta una
+fecha, así que se puede reconstruir el tablero que se habría publicado el mismo día en temporadas
+pasadas (`scripts/early_season_study.py`; el build lo recalcula para la fecha de hoy):
+
+| Fecha del tablero (test 2017–2019) | AUC | Spearman drafteados |
+|---|---|---|
+| 1 de diciembre | 0,923 | 0,30 (= orden real del draft) |
+| 1 de enero | 0,943 | 0,35 |
+| 1 de febrero | 0,948 | 0,35 |
+| temporada completa | 0,947 | 0,35 |
+
+En diciembre el tablero vale lo mismo que el orden en que se acaba drafteando; desde enero rinde
+como con la temporada entera.
+
+Lectura: con solo información pública de la temporada, el modelo **ordena a los drafteados algo
+mejor que el propio draft**. Pero los equipos aciertan más en la parte alta (entrevistas, medidas,
+edad exacta, scouting en vídeo), así que el tablero es una segunda opinión, no un sustituto.
+`artifacts/metrics.json` guarda las métricas de cada build.
+
+## Uso
+
+Requiere Python ≥ 3.11, Node 20+ y una clave gratuita de
+[CollegeBasketballData](https://collegebasketballdata.com/key). stats.nba.com bloquea IPs de
+centros de datos: la descarga debe hacerse desde una conexión doméstica.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate                 # Windows  (source .venv/bin/activate en macOS/Linux)
+pip install -e ".[build,dev]"
+setx CBD_API_KEY "tu-clave"            # Windows  (export CBD_API_KEY=... en bash)
+
+python -m nba_draft.build              # descarga (con caché) + entrena + genera artifacts/
+cd frontend && npm install && npm run build && cd ..
+uvicorn api.main:app                   # app completa en http://localhost:8000
+```
+
+- La primera build descarga ~20 temporadas (unos minutos). Después solo se refrescan los datos de la
+  temporada en curso cuando tienen más de 12 horas: vuelve a ejecutar `python -m nba_draft.build`
+  para actualizar el tablero.
+- Edita `config/pick_ownership.csv` (picks traspasados) y `config/team_payroll.csv` (masa salarial)
+  y reinicia la API: no hace falta reconstruir.
+- `python -m nba_draft.build --offline` usa solo la caché. `--draft-year 2028` fuerza otro año
+  (también vale la variable `NBA_DRAFT_SEASON`).
+- Desarrollo del frontend con recarga en caliente: `uvicorn api.main:app --reload` y
+  `cd frontend && npm run dev` (http://localhost:5173, redirige `/api` al puerto 8000).
+  `VITE_API_BASE` cambia la URL de la API en producción.
+
+### Web pública (Vercel) y actualización automática
+
+La app está en **https://nba-draft-ai-nine.vercel.app** y se actualiza sola, sin depender de ningún
+ordenador. El workflow `.github/workflows/refresh.yml` se ejecuta cada 8 horas (y en cada push a
+`main`): reconstruye el tablero en GitHub Actions y lo despliega en Vercel.
+
+- stats.nba.com suele bloquear las máquinas de la nube. Si falla, la build usa la copia NBA de
+  `data_snapshot/nba/` (plantillas, clasificación y temporadas; ~0,7 MB) y la web muestra su fecha.
+  Cada build hecha desde un ordenador personal (donde stats.nba.com sí responde) la refresca:
+  haz commit de esa carpeta de vez en cuando para tener al día la parte NBA.
+- La caché de datos de CBD y el histórico del tablero se conservan entre ejecuciones con
+  `actions/cache`.
+- Secretos del repositorio: `CBD_API_KEY`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+- En Vercel solo se sirve la app (polars + FastAPI). Las librerías de entrenamiento están en el
+  extra `[build]` y no se suben.
+
+### API
+
+| Ruta | Qué devuelve |
 |---|---|
-| **Approach** | Two-part *hurdle* target, `P(reach rotation) · E(impact \| reached) + (1 − P) · replacement`, fit with ridge / gradient boosting; split-conformal prediction intervals; calibrated outcome-tier classifier; Cox model for career length; SHAP and counterfactual explanations |
-| **Data** | Public: `stats.nba.com` (via `nba_api`), CollegeBasketballData.com API, EuroLeague live API. Draft classes 2005–2020 for training and evaluation; the 2025 class as the projected board |
-| **Evaluation** | Strictly temporal: walk-forward CV on 2005–2018, **locked holdout = 2019 + 2020 draft classes**, never used for tuning or model selection |
-| **Main result** | The served model **matches but does not beat** the draft-position baseline on the holdout (Spearman 0.469 vs 0.516). Uncertainty is calibrated: 80% intervals cover ~78–81% of outcomes |
-| **Status** | Functional research prototype (library + FastAPI + Streamlit + React front end). Not deployed |
+| `GET /api/meta` | temporada, fecha de los datos, conferencias, etiquetas |
+| `GET /api/prospects` | tablero (`q`, `position`=G/F/C, `conference`, `max_class_year`, `sort`=ev/market/name, `limit`, `offset`) |
+| `GET /api/prospects/{id}` | ficha: probabilidades, mercado, habilidades, explicación, comparables e histórico |
+| `GET /api/teams` | 30 equipos con balance, pick proyectado y principales carencias |
+| `GET /api/teams/{abbr}` | carencias detalladas y plantilla con habilidades |
+| `GET /api/teams/{abbr}/board` | recomendaciones (`pick`, `fit_weight`, `financial_weight`, `available_only`) |
+| `GET /api/mock` | mock draft (`rounds`, `strategy`=market/model/blend, `fit_weight`, `financial_weight`, `lottery`=projected/random, `seed`) |
+| `GET /api/model` | métricas de evaluación e importancia de variables |
 
-## Results
-
-All figures below come from the project's own development log (`IMPROVEMENT_LOG.md` and
-`NBA_READINESS_REPORT.md`, commit [`a0132a5`](https://github.com/fernandogg2004/NBA-Draft-AI/commit/a0132a5),
-later removed from the tree). They were produced on real data with `scripts/run_real_pipeline.py`,
-whose output artifacts are not committed. They are **consistent with the code but have not been
-independently re-run** for this README (the data pull requires a residential IP; see
-*Reproduction*).
-
-Locked holdout: draft classes 2019–2020 (≈115 resolved prospects, 78 of whom reached a rotation role).
-
-| Metric | Result | Protocol / notes |
-|---|---|---|
-| Ranking of realized value — served hurdle model | Spearman **0.469** | Holdout; trained on 2005–2018; draft pick included as a feature |
-| Ranking of realized value — draft-position baseline | Spearman **0.516** | Same holdout; ranks by pick number |
-| Same model without the draft pick ("scouting-only") | Spearman 0.263 | Same holdout; earlier run trained on 2011–2018 |
-| 80% prediction-interval coverage | **0.78–0.81** | Split-conformal, calibrated inside the training fold (0.346 before conformal) |
-| Outcome-tier probabilities, multiclass ECE | **0.111** | Against honors-aware tiers (bust → superstar); 0.390 before the tier classifier |
-| Reach-a-rotation-role probability, ECE | 0.097 | Holdout |
-| Career length (Cox PH), concordance | 0.659 | Holdout; 2011–2020 sample |
-
-**How to read this.** With ~115 holdout players, a difference of 0.05 in Spearman is within
-sampling noise, so the honest conclusion is *"matches the consensus"*, not *"loses to it"* or
-*"beats it"*. The negative result was stress-tested: doubling the training sample (594 → 954
-resolved players by adding 2005–2010) raised walk-forward CV from 0.43 to 0.59 but left the
-holdout unchanged, and adding high-school recruiting rankings added no signal. The evidence points
-to a structural ceiling of public box-score / combine / age features rather than a modelling defect.
-
-> An earlier version of this README reported that the model *beat* the draft-position baseline
-> (Spearman 0.336 vs 0.233). Those numbers came from a conditional-impact run evaluated without the
-> locked holdout and are superseded by the results above.
-
-## How it works
-
-1. **Temporal validation as the core contract.** `holdout_split` locks the most recent classes;
-   `walk_forward_folds` yields folds in which every training draft year precedes every validation
-   year and raises if a split would leak. Splits are by draft year, never by row.
-2. **Leakage firewall.** Stateless features (a player's own pre-draft numbers) are safe by
-   construction. Learned steps — inter-league translation, strength-of-schedule standardisation,
-   imputation, scaling — live in a `FoldPreprocessor` fit on the training fold only.
-   `assert_pre_draft_safe` rejects known post-draft columns.
-3. **Hurdle target against survivorship bias.** `P(reach)` is fit on *all* drafted players, so it
-   learns who washes out; conditional impact is fit only on players with stable minutes.
-4. **Own impact metric.** Basketball-Reference BPM cannot be scraped (robots.txt), so the project
-   computes **eBPM**, a documented box plus-minus proxy built from `nba_api` box/advanced data, and
-   VORP from it. Its rank agreement with the NBA's PIE metric is checked by `pie_rank_agreement`
-   (reported ρ ≈ 0.92 during development; not re-run here).
-5. **Models.** Draft-position baseline, regularised linear models, gradient boosting
-   (XGBoost/LightGBM with a scikit-learn fallback) tuned with Optuna *inside* the temporal CV, a
-   multinomial tier classifier and Cox PH for longevity.
-6. **Uncertainty and explanations.** Split-conformal intervals and tier probabilities, SHAP
-   attributions, permutation importance, partial dependence and counterfactuals ("smallest change
-   that moves this prospect up a tier").
-7. **Team fit (exploratory).** Archetype clustering, roster need and redundancy, a transparent
-   lineup Net-Rating proxy and a CBA/apron-aware surplus-value calculation
-   (`config/cba_rules.yaml`; 2026-27 values flagged as projections). Not validated against outcomes.
-
-## Data and provenance
-
-| Source | Used for | Access |
-|---|---|---|
-| [stats.nba.com](https://www.nba.com/stats) via [`nba_api`](https://github.com/swar/nba_api) | Draft history, player seasons (labels), Draft Combine, birthdates, awards | Public; blocks datacenter IPs, so pulls must run on a personal machine |
-| [CollegeBasketballData.com](https://collegebasketballdata.com) | NCAA pre-draft production | Free API key (`CBD_API_KEY`) |
-| [EuroLeague live API](https://live.euroleague.net) | International pre-draft features | Public; opt-in with `NBA_DRAFT_AI_INTL=1` |
-| Basketball-Reference, Bart Torvik, KenPom | — | Deliberately excluded (robots.txt / paid) |
-
-Every pulled artifact is cached with provenance (source, URL, timestamp, licence note, SHA-256);
-source vetting is recorded in `config/sources.yaml`. **No raw or processed data are committed.**
-The pipeline also runs on a deterministic **synthetic fixture** (`nba_draft.data.fixtures`) so the
-architecture can be exercised without network access — synthetic results are labelled as such and
-say nothing about real-world performance.
-
-Label horizon: a player's first four NBA seasons, debut-anchored; prospects who do not reach the
-NBA within ~4 years of the draft count as non-reach; unfinished classes are treated as censored.
-
-## Limitations
-
-- **No edge over the draft consensus** on the holdout; the "steals and reaches" view in the app
-  lists model–consensus disagreements, not a validated source of value.
-- **Small holdout** (two classes, ~115 players): rankings and calibration numbers carry wide
-  sampling error.
-- **eBPM is a proxy**, not BBRef BPM 2.0, and box-score metrics under-credit defence.
-- **NCAA-centric features**; international prospects rely heavily on imputation.
-- **Headline numbers not re-run here** — they depend on a local data pull and uncommitted artifacts.
-- **The fit module is exploratory**; the $-per-win conversion is an explicit assumption.
-- ~8% of players fail the per-player bio fetch in `nba_api` and get an imputed age.
-
-## Reproduction
-
-Requires Python ≥ 3.11 (CI uses 3.12).
+### Calidad
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
-pip install -e ".[test]"        # library + everything the test suite imports
-pytest                          # 197 tests, no network access
-ruff check src tests scripts api dashboard
-mypy
+pytest            # incluye una build completa sobre datos sintéticos + todas las rutas HTTP
+ruff check src tests api
+mypy              # strict
 ```
 
-Synthetic end-to-end runs (no data access needed):
-
-```bash
-python scripts/reproduce.py        # temporal split -> baseline -> metrics (smoke test)
-python scripts/run_modeling.py     # model comparison on the fixture
-python scripts/run_pipeline.py     # full MLOps pipeline on the fixture
-```
-
-Real-data pipeline (personal machine; produces the results above):
-
-```bash
-pip install -e ".[ingest,models,explain]"
-export CBD_API_KEY=...                # optional: college features
-python scripts/run_real_pipeline.py   # pull -> labels -> temporal CV -> tune -> holdout report
-```
-
-The run logs the served-model and baseline holdout Spearman and writes a summary under
-`artifacts/real_pipeline/`. Serving:
-
-```bash
-uvicorn api.main:app --reload                 # API docs at http://localhost:8000/docs
-streamlit run dashboard/streamlit_app.py      # analyst dashboard
-cd frontend && npm install && npm run dev     # React front end (proxies /api to :8000)
-```
-
-Checked for this README on 2026-10-26 (Python 3.12, Linux): `pip install -e ".[test]"`, `pytest`
-(197 passed), `ruff` (clean) and `scripts/reproduce.py` (runs). `mypy` reports one type error in
-`models/tuning.py` with the current Optuna release. The real-data pipeline was not run.
-
-## Repository structure
+## Estructura
 
 ```
 src/nba_draft/
-  ingestion/  cleaning/  realdata/     data pull, caching, provenance, entity resolution
-  targets/  features/                  labels (eBPM/VORP, tiers), stateless + fold-fit features
-  validation/  evaluation/             temporal splits, walk-forward runner, metrics, error analysis
-  models/  uncertainty/                baselines, GBM/ridge, hurdle, tiers, survival, conformal
-  interpretability/  fit/  service/    SHAP/counterfactuals, team fit, draft-board service
-  mlops/                               MLflow tracking, registry, drift (PSI), retraining
-api/  dashboard/  frontend/            FastAPI, Streamlit, React
-config/                                all run-controlling parameters (validated on load)
-scripts/  tests/  docs/                entry points, test suite, design and validation notes
+  settings.py   temporadas (derivadas de la fecha), rutas, umbrales
+  ingest/       clientes con caché de CollegeBasketballData y stats.nba.com
+  data/         parsers, eBPM/VORP, enlace universidad↔NBA, etiquetas
+  features.py   variables por temporada universitaria
+  models.py     modelos ordinales LightGBM (talento y mercado)
+  evaluate.py   evaluación temporal
+  skills.py     perfiles de 7 habilidades (universidad y NBA)
+  fit.py        necesidades de cada equipo y recomendación talento + fit
+  financial.py  convenio, coste de contratos de rookie y modo compitiendo/reconstruyendo
+  draft_order.py lotería, propiedad de picks y orden del draft
+  mock.py       mock draft completo
+  history.py    fotos diarias del tablero y tendencias
+  early.py      back-tests de principio de temporada
+  build.py      pipeline completo -> artifacts/
+  service.py    consultas sobre los artifacts (lo usa la API)
+api/main.py     FastAPI (también sirve el frontend compilado)
+frontend/       React + Vite + Tailwind (Tablero, Jugador, Equipos, Mock draft, Modelo)
+config/         convenio (cba.toml), picks traspasados y masa salarial (editables)
+scripts/        estudio de principio de temporada (back-test)
+tests/          pytest (datos sintéticos, sin red)
 ```
 
-Design rationale and the validation contract: [`docs/design_decisions.md`](docs/design_decisions.md),
-[`docs/validation.md`](docs/validation.md).
+## Límites
 
-## Technologies
+- Solo NCAA D-I: no cubre internacionales, G League ni Overtime Elite.
+- Al inicio de temporada hay pocos partidos: en diciembre el tablero acierta como el orden real del
+  draft y desde enero como con la temporada completa (medido con back-tests).
+- Sin edad exacta (se aproxima con los años desde el instituto, solo para jugadores con ranking de
+  reclutamiento), sin Combine y sin scouting.
+- La defensa solo se ve a través de robos y tapones, y el eBPM es una aproximación transparente, no
+  el BPM oficial.
+- La lotería asume que los 14 peores balances no llegan a playoffs (no simula el play-in). Los
+  picks traspasados, con sus protecciones, hay que mantenerlos a mano.
+- Las cifras del convenio 2027-28 son proyecciones, no hay fuente gratuita de salarios, y el valor
+  en $ es orientativo (reglas aproximadas de $/victoria).
 
-Python, Polars, scikit-learn, XGBoost/LightGBM, Optuna, lifelines, SHAP, conformal prediction,
-FastAPI, Streamlit, React/TypeScript, MLflow, DVC, pytest, ruff, mypy, GitHub Actions.
+## Pendiente
 
-## Author
-
-**Fernando González González** — BSc Mathematics, Universidade de Santiago de Compostela.
-[LinkedIn](https://www.linkedin.com/in/fernando-gonzalez-gonzalez-math/) ·
-[GitHub](https://github.com/fernandogg2004)
+- Fuente automática de salarios y de picks traspasados (hoy son tablas editables a mano).
+- Prospectos internacionales y de la G League.
+- Edad exacta para todos los prospectos.

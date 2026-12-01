@@ -1,21 +1,12 @@
-import { TIER_KEYS, TIER_LABELS, type ProspectRow, type TierKey } from "./types";
+import { TIER_KEYS, TIER_LABELS, type Prospect, type TierKey } from "./types";
 
-/** Hex colors for the 5-tier outcome scale (mirrors tailwind `tier.*`). */
-export const TIER_COLORS: Record<TierKey, string> = {
-  bust: "#ef4444",
-  rotation: "#7d8694",
-  starter: "#ff6a2c",
-  star: "#4f8cff", // not used directly; see note below
-  super: "#ffb59b",
-} as unknown as Record<TierKey, string>;
-
-// Map the model's tier keys to colors. (TierKey is bust|rotation|starter|all_star|superstar.)
+/** Hex per tier (matches tailwind `tier.*`). */
 export const TIER_COLOR: Record<TierKey, string> = {
-  bust: "#ef4444",
-  rotation: "#7d8694",
+  none: "#4b515c",
+  fringe: "#8a93a2",
+  rotation: "#4f8cff",
   starter: "#ff6a2c",
-  all_star: "#4f8cff",
-  superstar: "#ffb59b",
+  star: "#ffd166",
 };
 
 export interface TierSlice {
@@ -25,17 +16,19 @@ export interface TierSlice {
   color: string;
 }
 
-/** Pull the 5 tier probabilities off a board row in display order. */
-export function tierSlices(row: ProspectRow): TierSlice[] {
-  return TIER_KEYS.map((key) => ({
-    key,
-    label: TIER_LABELS[key],
-    prob: Number(row[`p_${key}`] ?? 0),
-    color: TIER_COLOR[key],
-  }));
+/** Tier distribution of a prospect, best tier first (the "none" mass is shown last). */
+export function tierSlices(p: Prospect, includeNone = true): TierSlice[] {
+  return [...TIER_KEYS]
+    .reverse()
+    .filter((k) => includeNone || k !== "none")
+    .map((k) => ({ key: k, label: TIER_LABELS[k], prob: p[`p_${k}` as `p_${TierKey}`], color: TIER_COLOR[k] }));
 }
 
-/** Best EV ranking metric: unconditional EV if present, else conditional impact. */
-export function rankingValue(row: ProspectRow): number {
-  return row.projected_ev ?? row.projected_impact;
+/** The single most likely NBA-level tier (ignoring "none") for compact labels. */
+export function likelyRole(p: Prospect): string {
+  if (p.p_star >= 0.15) return "Potencial estrella";
+  if (p.p_starter_plus >= 0.35) return "Titular probable";
+  if (p.p_rotation_plus >= 0.4) return "Jugador de rotación";
+  if (p.p_rotation_plus >= 0.15) return "Apuesta de rotación";
+  return "Proyecto";
 }

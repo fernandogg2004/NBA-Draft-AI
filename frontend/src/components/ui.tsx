@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
 /** Card: the tonal-mid container with a hairline border (10px radius). */
@@ -83,19 +83,7 @@ export function MetricTile({
   );
 }
 
-/** A placeholder value for design-only fields with no backing data yet. */
-export function Placeholder({ label = "n/a" }: { label?: string }) {
-  return (
-    <span
-      title="Not available from the model yet — placeholder"
-      className="font-data-tabular text-on-surface-variant/60"
-    >
-      {label}
-    </span>
-  );
-}
-
-export function Loading({ label = "Loading…" }: { label?: string }) {
+export function Loading({ label = "Cargando…" }: { label?: string }) {
   return (
     <div className="flex items-center gap-3 p-8 text-on-surface-variant">
       <Icon name="progress_activity" className="animate-spin" size={20} />
@@ -110,10 +98,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <div className="flex items-center gap-3">
         <Icon name="error" className="text-error" size={22} />
         <div>
-          <p className="font-body-sm font-semibold text-on-surface">Could not load data</p>
+          <p className="font-body-sm font-semibold text-on-surface">No se pudieron cargar los datos</p>
           <p className="font-body-sm text-[13px] text-on-surface-variant">{message}</p>
           <p className="mt-1 font-label-caps text-[10px] text-on-surface-variant">
-            Is the API running? Try: uvicorn api.main:app --reload
+            ¿Está la API en marcha? Prueba: uvicorn api.main:app --reload
           </p>
         </div>
       </div>
@@ -122,66 +110,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
           onClick={onRetry}
           className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
         >
-          Retry
+          Reintentar
         </button>
       )}
     </Card>
-  );
-}
-
-/**
- * Player headshot with graceful fallback to the person icon (synthetic ids 404, and not every
- * real prospect has a CDN photo). Circular, sized to fit the avatar slots.
- */
-export function Headshot({
-  url,
-  size = 32,
-  alt = "",
-}: {
-  url?: string;
-  size?: number;
-  alt?: string;
-}) {
-  const [failed, setFailed] = useState(!url);
-  return (
-    <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-outline-variant bg-surface-container-highest"
-      style={{ width: size, height: size }}
-    >
-      {failed || !url ? (
-        <Icon name="person" size={Math.round(size * 0.62)} className="text-on-surface-variant" />
-      ) : (
-        <img
-          src={url}
-          alt={alt}
-          width={size}
-          height={size}
-          className="h-full w-full object-cover object-top"
-          onError={() => setFailed(true)}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Steal/Reach chip from slot_delta (draft_pick - model_rank). >0 = steal (model rates higher). */
-export function StealReachChip({ slotDelta }: { slotDelta: number }) {
-  if (slotDelta === 0) {
-    return <Chip tone="muted">on slot</Chip>;
-  }
-  const steal = slotDelta > 0;
-  return (
-    <span
-      title={`Model rank vs. actual pick: ${steal ? "+" : ""}${slotDelta}`}
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-label-caps text-[10px] ${
-        steal
-          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-          : "border-red-500/40 bg-red-500/10 text-red-400"
-      }`}
-    >
-      <Icon name={steal ? "trending_up" : "trending_down"} size={12} />
-      {steal ? `Steal +${slotDelta}` : `Reach ${slotDelta}`}
-    </span>
   );
 }
 
@@ -205,5 +137,70 @@ export function PageHeader({
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
+  );
+}
+
+/** Segmented control (small set of mutually exclusive options). */
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="inline-flex overflow-hidden rounded-md border border-outline-variant">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          className={`px-3 py-1.5 font-label-caps text-label-caps transition-colors ${
+            value === o.value
+              ? "bg-primary-container text-on-primary"
+              : "bg-surface-container-high text-on-surface-variant hover:bg-surface-variant"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Percentile cell (0-100) tinted by strength, used for skill columns. */
+export function PctCell({ value }: { value: number | null | undefined }) {
+  if (value == null) return <span className="text-on-surface-variant/50">—</span>;
+  const tone =
+    value >= 80
+      ? "text-brand-orange"
+      : value >= 60
+        ? "text-on-surface"
+        : value >= 35
+          ? "text-on-surface-variant"
+          : "text-on-surface-variant/50";
+  return <span className={`font-data-tabular text-[12px] ${tone}`}>{Math.round(value)}</span>;
+}
+
+/** Rank change vs the snapshot ~a week ago (positive = moved up the board). */
+export function TrendBadge({ delta, since }: { delta: number | null; since: string | null }) {
+  if (!since) return <span className="text-on-surface-variant/40">—</span>;
+  if (delta == null)
+    return (
+      <span className="font-label-caps text-[10px] text-brand-blue" title={`Nuevo desde ${since}`}>
+        NUEVO
+      </span>
+    );
+  if (delta === 0) return <span className="font-data-tabular text-[12px] text-on-surface-variant">=</span>;
+  const up = delta > 0;
+  return (
+    <span
+      className={`font-data-tabular text-[12px] ${up ? "text-emerald-400" : "text-red-400"}`}
+      title={`Puesto ${up ? "ganado" : "perdido"} desde ${since}`}
+    >
+      {up ? "▲" : "▼"}
+      {Math.abs(delta)}
+    </span>
   );
 }
