@@ -1,0 +1,5 @@
+# Committed payroll per team for the season the rookies sign into (edit by hand; read on API
+# start-up). No free API publishes salaries, so this table is optional: teams without a row are
+# classified by their record only. Amounts in US dollars.
+# Example:  BOS,231000000
+team,payroll_usd

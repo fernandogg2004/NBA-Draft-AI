@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app.py": {
+      "includeFiles": "{src/**,api/**,config/**,artifacts/*.json,artifacts/*.parquet,artifacts/history/**,public/index.html}",
+      "maxDuration": 30
+    }
+  }
+}

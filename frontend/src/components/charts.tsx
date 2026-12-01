@@ -1,9 +1,16 @@
 import {
+  CartesianGrid,
+  Line,
+  LineChart,
   PolarAngleAxis,
   PolarGrid,
+  PolarRadiusAxis,
   Radar,
   RadarChart,
   ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from "recharts";
 import { pctInt } from "../lib/format";
 import { type TierSlice } from "../lib/tiers";
@@ -55,60 +62,17 @@ export function TierBar({
   );
 }
 
-/**
- * Floor → point → ceiling range bar. The colored band spans floor..ceiling,
- * with an orange tick at the point estimate, normalized over [domainMin, domainMax].
- */
-export function RangeBar({
-  floor,
-  point,
-  ceiling,
-  domainMin,
-  domainMax,
-}: {
-  floor: number;
-  point: number;
-  ceiling: number;
-  domainMin: number;
-  domainMax: number;
-}) {
-  const span = Math.max(1e-6, domainMax - domainMin);
-  const pos = (v: number) => Math.min(100, Math.max(0, ((v - domainMin) / span) * 100));
-  const left = pos(floor);
-  const right = pos(ceiling);
-  return (
-    <div className="flex items-center gap-2">
-      <span className="w-8 text-right font-data-tabular text-[11px] text-on-surface-variant">
-        {floor.toFixed(1)}
-      </span>
-      <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-surface-container-highest">
-        <div
-          className="absolute h-full rounded-full bg-secondary/50"
-          style={{ left: `${left}%`, width: `${Math.max(2, right - left)}%` }}
-        />
-        <div
-          className="absolute h-full w-1 bg-brand-orange"
-          style={{ left: `${pos(point)}%` }}
-          title={`Projection ${point.toFixed(1)}`}
-        />
-      </div>
-      <span className="w-8 font-data-tabular text-[11px] text-on-surface-variant">
-        {ceiling.toFixed(1)}
-      </span>
-    </div>
-  );
-}
-
 export interface ShapItem {
   label: string;
   value: number;
+  hint?: string;
 }
 
 /**
  * Horizontal SHAP contribution bars, diverging from a center axis: positive
  * contributions in orange (right), negative in blue (left). Thin (8px) per spec.
  */
-export function ShapBars({ items }: { items: ShapItem[] }) {
+export function ShapBars({ items, digits = 2 }: { items: ShapItem[]; digits?: number }) {
   const max = Math.max(1e-6, ...items.map((i) => Math.abs(i.value)));
   return (
     <div className="space-y-3">
@@ -117,7 +81,7 @@ export function ShapBars({ items }: { items: ShapItem[] }) {
         const positive = it.value >= 0;
         return (
           <div key={it.label} className="flex items-center gap-3">
-            <span className="w-36 shrink-0 truncate font-body-sm text-[13px] text-on-surface-variant">
+            <span className="w-44 shrink-0 truncate font-body-sm text-[13px] text-on-surface-variant" title={it.hint}>
               {it.label}
             </span>
             <div className="relative h-2 flex-1">
@@ -139,7 +103,7 @@ export function ShapBars({ items }: { items: ShapItem[] }) {
               }`}
             >
               {it.value >= 0 ? "+" : ""}
-              {it.value.toFixed(1)}
+              {it.value.toFixed(digits)}
             </span>
           </div>
         );
@@ -167,9 +131,10 @@ export function SkillRadar({
   series: RadarSeries[];
   height?: number;
 }) {
+  // dataKeys are positional: player names contain dots ("Jr.") that recharts reads as paths.
   const data = axes.map((axis) => {
     const row: Record<string, number | string> = { axis };
-    series.forEach((s) => (row[s.name] = s.values[axis] ?? 0));
+    series.forEach((s, i) => (row[`s${i}`] = s.values[axis] ?? 0));
     return row;
   });
   return (
@@ -180,11 +145,12 @@ export function SkillRadar({
           dataKey="axis"
           tick={{ fill: "#a98a7f", fontSize: 11, fontFamily: "Inter" }}
         />
-        {series.map((s) => (
+        <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+        {series.map((s, i) => (
           <Radar
             key={s.name}
             name={s.name}
-            dataKey={s.name}
+            dataKey={`s${i}`}
             stroke={s.color}
             fill={s.color}
             fillOpacity={0.25}
@@ -196,75 +162,28 @@ export function SkillRadar({
   );
 }
 
-/** Circular composite-fit gauge (e.g. 88 / Elite). */
-export function Gauge({
-  value,
-  max = 100,
-  label,
-  size = 160,
+/** Board rank over the season's snapshots (rank 1 at the top). */
+export function RankHistory({
+  points,
+  height = 180,
 }: {
-  value: number;
-  max?: number;
-  label?: string;
-  size?: number;
+  points: { date: string; rank: number; market_rank: number }[];
+  height?: number;
 }) {
-  const r = size / 2 - 10;
-  const circ = 2 * Math.PI * r;
-  const frac = Math.min(1, Math.max(0, value / max));
+  const data = points.map((p) => ({ ...p, label: p.date.slice(5) }));
   return (
-    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#32353a" strokeWidth={10} fill="none" />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke="#ff6a2c"
-          strokeWidth={10}
-          fill="none"
-          strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ * (1 - frac)}
+    <ResponsiveContainer width="100%" height={height}>
+      <LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+        <CartesianGrid stroke="#32353a" strokeDasharray="3 3" />
+        <XAxis dataKey="label" tick={{ fill: "#a98a7f", fontSize: 11 }} />
+        <YAxis reversed allowDecimals={false} tick={{ fill: "#a98a7f", fontSize: 11 }} domain={[1, "auto"]} />
+        <Tooltip
+          contentStyle={{ background: "#1d2025", border: "1px solid #5a4139", fontSize: 12 }}
+          labelStyle={{ color: "#e1e2e9" }}
         />
-      </svg>
-      <div className="absolute flex flex-col items-center">
-        <span className="font-display-num text-[36px] font-bold leading-none text-on-surface">
-          {Math.round(value)}
-        </span>
-        {label && (
-          <span className="mt-1 font-label-caps text-label-caps text-brand-orange">{label}</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Thin labeled progress bar (archetype / need / synergy sub-scores). */
-export function ScoreBar({
-  label,
-  value,
-  max = 100,
-}: {
-  label: string;
-  value: number;
-  max?: number;
-}) {
-  const frac = Math.min(1, Math.max(0, value / max));
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="font-body-sm text-[13px] text-on-surface-variant">{label}</span>
-        <span className="font-data-tabular text-[12px] text-on-surface">
-          {Math.round(value)}
-          <span className="text-on-surface-variant">/{max}</span>
-        </span>
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container-highest">
-        <div
-          className="h-full rounded-full bg-brand-orange"
-          style={{ width: `${frac * 100}%`, opacity: 0.9 }}
-        />
-      </div>
-    </div>
+        <Line name="Talento" dataKey="rank" stroke="#ff6a2c" strokeWidth={2} dot={{ r: 3 }} />
+        <Line name="Mercado" dataKey="market_rank" stroke="#4f8cff" strokeWidth={2} dot={{ r: 3 }} />
+      </LineChart>
+    </ResponsiveContainer>
   );
 }

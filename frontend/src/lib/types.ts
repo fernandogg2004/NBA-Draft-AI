@@ -1,163 +1,295 @@
-/**
- * Types mirroring the FastAPI responses in api/main.py.
- *
- * The board rows come straight from DraftBoardService.rank(): every row has the
- * projection + interval + the five outcome-tier probabilities, and (when the
- * survivorship-robust hurdle is attached) p_reach + projected_ev.
- */
+/** Types mirroring the FastAPI responses (api/main.py -> nba_draft/service.py). */
 
-/** Outcome tiers, in order, as emitted by the model (board.py TIER_LABELS). */
-export const TIER_KEYS = [
-  "bust",
-  "rotation",
-  "starter",
-  "all_star",
-  "superstar",
-] as const;
+export const TIER_KEYS = ["none", "fringe", "rotation", "starter", "star"] as const;
 export type TierKey = (typeof TIER_KEYS)[number];
 
-/** Display labels matching the Apex design ("Bust / Role / Starter / Star / Super"). */
 export const TIER_LABELS: Record<TierKey, string> = {
-  bust: "Bust",
-  rotation: "Role",
-  starter: "Starter",
-  all_star: "Star",
-  superstar: "Super",
+  none: "Sin NBA",
+  fringe: "Marginal",
+  rotation: "Rotación",
+  starter: "Titular",
+  star: "Estrella",
 };
 
-export interface ProspectRow {
-  player_id: number;
-  full_name: string;
-  draft_year?: number;
-  projected_impact: number;
-  floor: number;
-  ceiling: number;
-  // Present only when the hurdle model is attached (the default demo service has it).
-  p_reach?: number;
-  projected_ev?: number;
-  // Outcome-tier probabilities: p_bust, p_rotation, p_starter, p_all_star, p_superstar.
-  p_bust: number;
+export const SKILL_KEYS = [
+  "scoring",
+  "shooting",
+  "playmaking",
+  "rebounding",
+  "rim_protection",
+  "perimeter_defense",
+  "size",
+] as const;
+export type SkillKey = (typeof SKILL_KEYS)[number];
+
+export const SKILL_SHORT: Record<SkillKey, string> = {
+  scoring: "Anotación",
+  shooting: "Tiro",
+  playmaking: "Pase",
+  rebounding: "Rebote",
+  rim_protection: "Aro",
+  perimeter_defense: "Robos",
+  size: "Físico",
+};
+
+export interface Meta {
+  created_at: string;
+  draft_year: number;
+  college_season: number;
+  nba_season: string;
+  nba_data_as_of: string | null;
+  last_resolved_college_season: number;
+  n_prospects: number;
+  tiers: { key: TierKey; label: string }[];
+  skills: { key: SkillKey; label: string }[];
+  conferences: string[];
+}
+
+export interface Prospect {
+  rank: number;
+  athlete_id: number;
+  name: string;
+  team: string;
+  conference: string | null;
+  position: string | null;
+  pos_group: "G" | "F" | "C";
+  class_year: number;
+  height_in: number | null;
+  weight_lb: number | null;
+  rec_rank: number | null;
+  rec_stars: number | null;
+  ev: number;
+  p_none: number;
+  p_fringe: number;
   p_rotation: number;
   p_starter: number;
-  p_all_star: number;
-  p_superstar: number;
-  // Feature-derived profile (present on the enriched board; may be absent on a minimal table).
-  archetype?: string;
-  age?: number;
-  wingspan_in?: number;
-  peak_pctile?: number; // 0..1, higher is better
-  projected_value_usd?: number;
-  // Projection / post-draft fields.
-  model_rank?: number; // 1-based board rank
-  draft_pick?: number; // actual overall pick (post-draft real data)
-  slot_delta?: number; // draft_pick - model_rank; >0 = model rates higher than league (steal)
-  team_abbr?: string;
-  team_name?: string;
-  position?: string;
-  headshot_url?: string;
-  // Combine measurements (real data; null = not measured).
-  standing_reach_in?: number;
-  max_vertical_in?: number;
-  lane_agility_s?: number;
-  body_fat_pct?: number;
-  // Team-fit fields (present only on /board_fit responses).
-  fit_overall?: number;
-  fit_basketball?: number;
-  fit_financial?: number;
-  fit_lineup_delta?: number;
-  fit_rsv_modulated_usd?: number;
-  fit_apron_label?: string;
-  fit_rank?: number;
-  skill_scoring?: number;
-  skill_shooting_spacing?: number;
-  skill_playmaking?: number;
-  skill_rebounding?: number;
-  skill_rim_protection?: number;
-  skill_perimeter_defense?: number;
-  // Allow extra columns the real-data service may attach without breaking typing.
-  [key: string]: number | string | undefined;
+  p_star: number;
+  p_rotation_plus: number;
+  p_starter_plus: number;
+  p_drafted: number;
+  d_undrafted: number;
+  d_second_round: number;
+  d_late_first: number;
+  d_lottery: number;
+  market_rank: number;
+  skill_scoring: number;
+  skill_shooting: number;
+  skill_playmaking: number;
+  skill_rebounding: number;
+  skill_rim_protection: number;
+  skill_perimeter_defense: number;
+  skill_size: number;
+  gp: number | null;
+  mpg_now: number | null;
+  ppg: number | null;
+  rpg: number | null;
+  apg: number | null;
+  spg: number | null;
+  bpg: number | null;
+  ts: number | null;
+  fg3_pct_now: number | null;
+  fg3a_now: number | null;
+  ft_pct_now: number | null;
+  used_prev_season: boolean;
+  rank_prev: number | null;
+  rank_delta: number | null;
+  trend_since: string | null;
 }
 
-/** Functional skill dimensions (match SKILL_DIMS in the backend), with display labels. */
-export const SKILL_DIMS = [
-  { key: "skill_scoring", label: "Scoring" },
-  { key: "skill_shooting_spacing", label: "Shooting" },
-  { key: "skill_playmaking", label: "Playmaking" },
-  { key: "skill_rebounding", label: "Rebounding" },
-  { key: "skill_rim_protection", label: "Rim Prot." },
-  { key: "skill_perimeter_defense", label: "Per. Def." },
-] as const;
-
-/** Pull a prospect's skill ratings into a {label: value} map for the radar; null if absent. */
-export function prospectSkills(row: ProspectRow): Record<string, number> | null {
-  if (row.skill_scoring == null) return null;
-  const out: Record<string, number> = {};
-  for (const { key, label } of SKILL_DIMS) out[label] = Number(row[key] ?? 0);
-  return out;
+export interface ProspectPage {
+  total: number;
+  rows: Prospect[];
 }
 
-export interface ShapContribution {
+export interface Driver {
   feature: string;
-  shap_value: number;
+  label: string;
+  value: number | null;
+  contribution: number;
+  lower_is_better: boolean;
 }
 
-export interface Explanation {
-  player_id: number;
-  base_value: number;
-  contributions: ShapContribution[];
-}
-
-export interface RosterPlayer {
+export interface Comp {
+  comp_rank: number;
+  similarity: number;
   name: string;
-  skills: Record<string, number>;
-  impact: number;
-  salary_usd: number;
+  season: number;
+  team: string;
+  pick: number | null;
+  tier: TierKey;
+  vorp_window: number;
+  resolved: boolean;
 }
 
-export interface FitRequest {
-  prospect_player_id: number;
-  roster: RosterPlayer[];
-  team_total_salary_usd: number;
+export interface HistoryPoint {
+  date: string;
+  rank: number;
+  ev: number;
+  market_rank: number;
+}
+
+export interface ProspectDetail {
+  prospect: Prospect;
+  drivers: Driver[];
+  comps: Comp[];
+  history: HistoryPoint[];
+}
+
+export interface Need {
+  skill: SkillKey;
+  label: string;
+  coverage: number;
+  rank: number;
+  need: number;
+}
+
+export interface TeamSummary {
+  team_abbr: string;
+  team_name: string;
+  conference: string;
+  wins: number;
+  losses: number;
+  projected_pick: number;
+  expected_pick: number | null;
+  p_top4: number | null;
+  picks: OwnedPick[];
+  top_needs: string[];
+}
+
+export interface OwnedPick {
   pick: number;
-  season?: string | null;
+  round: number;
+  via: string | null;
 }
 
-export interface FitResult {
-  overall: number;
-  basketball_fit: number;
-  financial_fit: number;
-  rsv_usd: number;
-  rsv_modulated_usd: number;
-  apron_label: string;
-  // Synergy sub-scores (exploratory raw scores — relative, not 0..100).
-  synergy_complementarity: number;
-  synergy_redundancy: number;
-  synergy_net: number;
-  // Lineup Net-Rating simulation.
-  lineup_before: number;
-  lineup_after: number;
-  lineup_delta: number;
-  lineup_replaced: string;
-  narrative: string;
-  exploratory: boolean;
+export interface PickOdds {
+  seed: number;
+  expected_pick: number;
+  p_first: number;
+  p_top4: number;
+  pick_dist: number[];
+}
+
+export interface NbaPlayer {
+  team_abbr: string;
+  nba_id: number;
+  name: string;
+  position: string | null;
+  age: number | null;
+  height_in: number | null;
+  pooled_minutes: number | null;
+  minutes_now: number | null;
+  ebpm_now: number | null;
+  skill_scoring: number | null;
+  skill_shooting: number | null;
+  skill_playmaking: number | null;
+  skill_rebounding: number | null;
+  skill_rim_protection: number | null;
+  skill_perimeter_defense: number | null;
+  skill_size: number | null;
+}
+
+export interface Finances {
+  mode: "contender" | "rebuild" | "neutral";
+  mode_label: string;
+  payroll_usd: number | null;
+  cap_status: string | null;
+  cba_season: string;
   assumptions: string[];
 }
 
-export interface CounterfactualChange {
-  feature: string;
-  from_value: number;
-  to_value: number;
-  delta: number;
+export interface TeamDetail {
+  team: Omit<TeamSummary, "top_needs" | "expected_pick" | "p_top4" | "picks">;
+  odds: PickOdds | Record<string, never>;
+  picks: OwnedPick[];
+  finances: Finances;
+  needs: Need[];
+  roster: NbaPlayer[];
 }
 
-export interface Counterfactual {
-  player_id: number;
-  current_impact: number;
-  current_tier: string;
-  /** null when already in the top tier (no change needed). */
-  target: number | null;
-  target_tier: string | null;
-  projected_impact: number;
-  reached: boolean;
-  changes: CounterfactualChange[];
+export interface Recommendation extends Prospect {
+  team_rank: number;
+  fit: number;
+  team_score: number;
+  likely_available: boolean;
+  fills: string[];
+  value_usd: number;
+  surplus_usd: number;
+}
+
+export interface TeamBoard {
+  team: string;
+  pick: number;
+  fit_weight: number;
+  available_only: boolean;
+  financial_weight: number;
+  finances: Finances;
+  rookie_cost_usd: number;
+  needs: Need[];
+  rows: Recommendation[];
+}
+
+export interface ModelReport {
+  talent: {
+    test_seasons: number[];
+    n_test_rows: number;
+    n_test_drafted: number;
+    auc_rotation_plus: number;
+    ece_rotation_plus: number;
+    spearman_drafted_model: number;
+    spearman_drafted_draft_order: number;
+    top30_hits_model: number;
+    top30_hits_draft_first_round: number;
+  };
+  market: {
+    test_seasons: number[];
+    auc_drafted: number;
+    ece_drafted: number;
+    spearman_pick: number;
+  };
+  early_season: (ModelReport["talent"] & { as_of: string }) | null;
+  tier_values: Record<TierKey, number>;
+  importance: { feature: string; label: string; share: number }[];
+  data: {
+    college_player_seasons: number;
+    talent_training_rows: number;
+    talent_training_seasons: [number, number];
+    market_training_rows: number;
+    nba_players_linked: number;
+    prospects: number;
+    nba_players: number;
+  };
+  manifest: Meta;
+}
+
+export type MockStrategy = "market" | "model" | "blend";
+
+export interface MockPick {
+  pick: number;
+  round: number;
+  team: string;
+  via: string | null;
+  athlete_id: number;
+  name: string;
+  school: string;
+  pos_group: string;
+  class_year: number;
+  height_in: number | null;
+  rank: number;
+  market_rank: number;
+  ev: number;
+  p_rotation_plus: number;
+  p_starter_plus: number;
+  fit: number;
+  fills: string[];
+}
+
+export interface MockResult {
+  rounds: number;
+  strategy: MockStrategy;
+  fit_weight: number;
+  lottery: "projected" | "random";
+  seed: number | null;
+  lottery_top4: string[] | null;
+  picks: MockPick[];
 }

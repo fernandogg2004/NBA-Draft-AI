@@ -1,0 +1,20 @@
+# Only the serving app goes to Vercel: API + built frontend (public/) + build artifacts.
+# Patterns are anchored with a leading "/" so they don't also hit src/nba_draft/data/ etc.
+/.venv/
+/data/
+/data_snapshot/
+/tests/
+/scripts/
+/frontend/
+/artifacts/models/
+/artifacts/logs/
+/.github/
+/.claude/
+/*.pdf
+/*.tex
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+__pycache__/
+.env*
+/.vercel/

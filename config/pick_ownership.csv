@@ -1,0 +1,6 @@
+# Traded picks of the upcoming draft (edit by hand; read on API start-up, no rebuild needed).
+# One row per pick that changed hands: the team whose record sets the slot, the round, and the
+# team that owns it now. Use NBA abbreviations (BOS, LAL, ...). Swaps/protections: write the
+# outcome you expect. Empty file = every team keeps its own picks.
+# Example:  UTA,1,OKC
+original_team,round,owner

@@ -1,0 +1,80 @@
+name: Refresh board & deploy
+
+# Rebuilds the board with fresh data and deploys it to Vercel, so the site is always current
+# without anyone's computer being on. stats.nba.com usually blocks cloud runners: the build then
+# falls back to the NBA snapshot committed in data_snapshot/nba (see nba_draft/data/pull.py).
+on:
+  schedule:
+    - cron: "17 */8 * * *" # every 8 hours
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CBD_API_KEY: ${{ secrets.CBD_API_KEY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Fail fast on a blocked stats.nba.com instead of waiting minutes per request.
+      NBA_DRAFT_NBA_TIMEOUT: "20"
+      NBA_DRAFT_NBA_RETRIES: "1"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Raw API cache (historical seasons never change) + the daily board snapshots for trends.
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/raw
+            artifacts/history
+          key: board-data-${{ github.run_id }}
+          restore-keys: board-data-
+
+      - name: Install
+        run: pip install -e ".[build]"
+
+      - name: Build the board
+        run: python -m nba_draft.build
+
+      - name: Save data cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/raw
+            artifacts/history
+          key: board-data-${{ github.run_id }}
+
+      - name: Build frontend
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          rm -rf public && cp -r frontend/dist public
+
+      # Uploads the app + fresh artifacts (see .vercelignore); Vercel builds the slim Python
+      # function remotely, so nothing platform-specific is built on the runner.
+      - name: Deploy to Vercel
+        run: |
+          npm install -g vercel@latest
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN"

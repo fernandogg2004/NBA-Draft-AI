@@ -68,11 +68,11 @@ export default {
         "brand-blue": "#4f8cff",
         "muted-pill": "#8a93a2",
         tier: {
-          bust: "#ef4444", // red-500
-          role: "#7d8694", // muted slate
-          starter: "#ff6a2c", // basketball orange
-          star: "#4f8cff", // cool blue
-          super: "#ffb59b", // primary highlight
+          none: "#4b515c", // never reaches the NBA
+          fringe: "#8a93a2", // end of bench
+          rotation: "#4f8cff", // rotation player
+          starter: "#ff6a2c", // starter
+          star: "#ffd166", // star
         },
       },
       borderRadius: {

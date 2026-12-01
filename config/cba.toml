@@ -1,0 +1,46 @@
+# Salary-cap figures for the financial layer. Rookies drafted in June sign for the NEXT season,
+# so the 2027 draft uses "2027-28". Edit when the league publishes official numbers.
+#
+# 2025-26: official (NBA.com). 2026-27: media projection recovered from the previous version of
+# this project (verified 2026-06-25 as a PROJECTION). 2027-28: 2026-27 x 1.07 (assumed growth).
+# Every unverified season is shown as an assumption in the app.
+
+[seasons."2025-26"]
+verified = true
+salary_cap = 154_647_000
+luxury_tax = 187_895_000
+first_apron = 195_945_000
+second_apron = 207_824_000
+
+[seasons."2026-27"]
+verified = false
+salary_cap = 165_000_000
+luxury_tax = 201_000_000
+first_apron = 209_000_000
+second_apron = 222_000_000
+
+[seasons."2027-28"]
+verified = false
+salary_cap = 176_550_000
+luxury_tax = 215_070_000
+first_apron = 223_630_000
+second_apron = 237_540_000
+
+[rookie_scale]
+# First-year salary by pick for the 2025 draft (picks 1-10 verified, 11-14 approximate).
+# The scale moves with the cap, so other seasons are scaled by cap / reference_cap.
+reference_season = "2025-26"
+first_year = [
+  13_825_920, 12_370_200, 11_108_880, 9_069_840, 8_237_640, 7_520_040, 6_889_200,
+  6_332_520, 6_016_080, 5_715_120, 5_429_520, 5_163_480, 4_914_840, 4_682_640,
+]
+pick_30_first_year = 2_440_000   # approximate; picks 15-30 interpolated geometrically
+second_round_first_year = 1_270_000  # ~rookie minimum; second-round deals are negotiated
+contract_years = 4
+annual_raise = 0.05
+
+[valuation]
+# $ per marginal win ~ league payroll / wins above a replacement-level team ~ cap / 26.
+# 1 VORP ~ 2.7 wins. Rules of thumb, flagged as assumptions in the app.
+wins_per_vorp = 2.7
+cap_per_win_divisor = 26.0

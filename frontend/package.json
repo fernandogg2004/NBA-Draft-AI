@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Front Office — Draft Command Center. React frontend for NBA Draft AI, matching the Apex Front Office design system.",
+  "description": "Frontend de NBA Draft AI: tablero del draft, fichas de jugador y fit por equipo.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

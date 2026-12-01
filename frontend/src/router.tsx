@@ -1,10 +1,10 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AppLayout } from "./components/AppLayout";
-import { DraftBoard } from "./pages/DraftBoard";
-import { ProspectDetail } from "./pages/ProspectDetail";
-import { Explainability } from "./pages/Explainability";
-import { TeamFit } from "./pages/TeamFit";
-import { Comparison } from "./pages/Comparison";
+import { Board } from "./pages/Board";
+import { MockPage } from "./pages/Mock";
+import { ModelPage } from "./pages/Model";
+import { ProspectPage } from "./pages/Prospect";
+import { TeamsPage } from "./pages/Teams";
 
 export const router = createBrowserRouter([
   {
@@ -12,13 +12,12 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/board" replace /> },
-      { path: "board", element: <DraftBoard /> },
-      { path: "prospect/:playerId", element: <ProspectDetail /> },
-      { path: "prospect", element: <ProspectDetail /> },
-      { path: "explain/:playerId", element: <Explainability /> },
-      { path: "explain", element: <Explainability /> },
-      { path: "team-fit", element: <TeamFit /> },
-      { path: "compare", element: <Comparison /> },
+      { path: "board", element: <Board /> },
+      { path: "prospect/:id", element: <ProspectPage /> },
+      { path: "teams", element: <TeamsPage /> },
+      { path: "teams/:abbr", element: <TeamsPage /> },
+      { path: "mock", element: <MockPage /> },
+      { path: "model", element: <ModelPage /> },
       { path: "*", element: <Navigate to="/board" replace /> },
     ],
   },
