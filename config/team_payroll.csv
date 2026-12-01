@@ -1,5 +1,34 @@
-# Committed payroll per team for the season the rookies sign into (edit by hand; read on API
-# start-up). No free API publishes salaries, so this table is optional: teams without a row are
-# classified by their record only. Amounts in US dollars.
-# Example:  BOS,231000000
-team,payroll_usd
+# Total 2026-27 cap figure per team (salary cap minus cap space), from Spotrac's 2026-27
+# cap tracker on 1 Dec 2026. Edit by hand after trades; read on API start-up.
+# status = Spotrac's own cap status: under_cap, over_cap, tax, first_apron, second_apron.
+team,payroll_usd,status
+ATL,208202891,over_cap
+BKN,160056358,under_cap
+BOS,207991480,over_cap
+CHA,173181531,over_cap
+CHI,165981340,over_cap
+CLE,226115902,over_cap
+DAL,205586952,over_cap
+DEN,235008821,second_apron
+DET,204147599,over_cap
+GSW,254337411,first_apron
+HOU,212396723,over_cap
+IND,208485050,over_cap
+LAC,200386887,over_cap
+LAL,200897322,over_cap
+MEM,161239354,under_cap
+MIA,218443949,over_cap
+MIL,192395327,over_cap
+MIN,252638472,first_apron
+NOP,212202566,over_cap
+NYK,223326074,first_apron
+OKC,219833637,first_apron
+ORL,224931627,first_apron
+PHI,218904967,over_cap
+PHX,239926801,first_apron
+POR,203547663,over_cap
+SAC,217194039,over_cap
+SAS,228724541,over_cap
+TOR,214237151,over_cap
+UTA,191462722,over_cap
+WAS,243265055,over_cap

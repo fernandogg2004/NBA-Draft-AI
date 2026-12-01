@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { TierBar } from "../components/charts";
+import { TierBar } from "../components/TierBar";
 import { Card, Chip, ErrorState, Loading, PageHeader, PctCell, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { classYear, height, num, pctInt, usdM } from "../lib/format";

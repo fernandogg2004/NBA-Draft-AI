@@ -9,6 +9,7 @@ snapshot, and the board says how old the NBA data is.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,6 +17,8 @@ from pathlib import Path
 import polars as pl
 
 from nba_draft.data import college, nba
+from nba_draft.ingest.bdl import API_KEY_ENV as BDL_KEY_ENV
+from nba_draft.ingest.bdl import BdlClient, refresh_standings, standings_from_games
 from nba_draft.ingest.cbd import CbdClient
 from nba_draft.ingest.nba import NbaClient
 from nba_draft.settings import FIRST_COLLEGE_SEASON, REPO_ROOT, Seasons, nba_season_str
@@ -38,6 +41,7 @@ class RawData:
     nba_rosters: pl.DataFrame  # current NBA rosters
     standings: pl.DataFrame  # current NBA standings
     nba_as_of: str = ""  # when the NBA side was pulled (ISO timestamp)
+    standings_as_of: str = ""  # when the standings were last refreshed
 
 
 def pull_college(seasons: Seasons, cache_root: str | Path, *, offline: bool = False) -> tuple[
@@ -130,4 +134,20 @@ def pull_all(
             raise
         frames, as_of = load_nba_snapshot(nba_snapshot)
         log.warning("NBA pull failed (%s): using the snapshot from %s", exc, as_of)
-    return RawData(col, ros, rec, nba_as_of=as_of, **frames)
+        standings_as_of = as_of
+        # The standings move every night and drive the draft order: refresh them from a
+        # cloud-friendly free source when a key is configured.
+        if os.environ.get(BDL_KEY_ENV) and not offline:
+            try:
+                games = BdlClient(cache_root).season_games(seasons.draft_year - 1)
+                frames["standings"] = refresh_standings(
+                    frames["standings"], standings_from_games(games)
+                )
+                standings_as_of = datetime.now(UTC).isoformat(timespec="seconds")
+                log.info("standings refreshed from balldontlie (%d games)", len(games))
+            except Exception as bdl_exc:  # noqa: BLE001 - keep the snapshot standings
+                log.warning("balldontlie standings failed: %s", bdl_exc)
+        return RawData(
+            col, ros, rec, nba_as_of=as_of, standings_as_of=standings_as_of, **frames
+        )
+    return RawData(col, ros, rec, nba_as_of=as_of, standings_as_of=as_of, **frames)

@@ -2,5 +2,45 @@
 # One row per pick that changed hands: the team whose record sets the slot, the round, and the
 # team that owns it now. Use NBA abbreviations (BOS, LAL, ...). Swaps/protections: write the
 # outcome you expect. Empty file = every team keeps its own picks.
-# Example:  UTA,1,OKC
+# Source: Tankathon full 2027 draft order (1 Dec 2026); protections and swaps resolved as of
+# the standings that day. Re-check after trades.
 original_team,round,owner
+MIL,1,NOP
+LAC,1,OKC
+BKN,1,HOU
+UTA,1,MEM
+NOP,1,ATL
+PHX,1,HOU
+TOR,1,LAC
+CLE,1,UTA
+DEN,1,TOR
+NYK,1,BKN
+DAL,1,CHA
+MIA,1,CHA
+ATL,1,SAS
+MIN,1,PHX
+LAL,1,MEM
+HOU,1,BKN
+SAS,1,OKC
+DEN,2,UTA
+CLE,2,CHI
+GSW,2,PHI
+OKC,2,WAS
+CHI,2,OKC
+PHX,2,WAS
+WAS,2,NYK
+NOP,2,CHA
+IND,2,NOP
+CHA,2,SAC
+BKN,2,WAS
+LAC,2,UTA
+UTA,2,IND
+ORL,2,UTA
+DAL,2,MIL
+BOS,2,PHX
+MIA,2,NYK
+MIN,2,POR
+MEM,2,CHA
+HOU,2,SAS
+LAL,2,BKN
+SAS,2,MIA

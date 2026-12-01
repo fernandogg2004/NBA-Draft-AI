@@ -51,7 +51,8 @@ def test_service_queries(store: Store) -> None:
     teams = store.teams_list()
     assert len(teams) == 30 and teams[0]["projected_pick"] == 1
     rec = store.team_board(teams[0]["team_abbr"], fit_weight=0.5, limit=10)
-    assert rec["pick"] == 1 and rec["rows"]
+    owned = store.owned_picks(teams[0]["team_abbr"])
+    assert rec["pick"] == (owned[0]["pick"] if owned else 1) and rec["rows"]
     with pytest.raises(NotFoundError):
         store.team("ZZZ")
 

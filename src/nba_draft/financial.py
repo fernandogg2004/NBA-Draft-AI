@@ -65,11 +65,15 @@ class Cba:
         return float(sum(first * (1 + self.annual_raise) ** k for k in range(self.contract_years)))
 
 
-@lru_cache(maxsize=4)
 def load_cba(draft_year: int, path: Path = CBA_PATH) -> Cba:
-    """Cap figures for the season the ``draft_year`` rookies sign into."""
+    """Cap figures for the season the ``draft_year`` rookies sign into (rookie contracts)."""
+    return load_cba_season(nba_season_str(draft_year + 1), path)
+
+
+@lru_cache(maxsize=8)
+def load_cba_season(season: str, path: Path = CBA_PATH) -> Cba:
+    """Cap figures of one NBA season ('2026-27'); unknown future seasons are projected."""
     raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    season = nba_season_str(draft_year + 1)
     seasons = raw["seasons"]
     if season not in seasons:  # unknown future season: grow the latest one by 7% a year
         latest = max(seasons)
@@ -106,34 +110,67 @@ def load_cba(draft_year: int, path: Path = CBA_PATH) -> Cba:
     )
 
 
-def load_payroll(path: Path = PAYROLL_PATH) -> dict[str, float]:
+STATUS_LABELS_ES: dict[str, str] = {
+    "under_cap": "con espacio salarial",
+    "over_cap": "sobre el tope salarial",
+    "tax": "paga impuesto de lujo",
+    "first_apron": "sobre el 1er apron",
+    "second_apron": "sobre el 2º apron",
+}
+
+
+@dataclass(frozen=True)
+class Payroll:
+    total_usd: float
+    status: str | None = None  # one of STATUS_LABELS_ES, as published by the salary source
+
+
+def load_payroll(path: Path = PAYROLL_PATH) -> dict[str, Payroll]:
     if not path.exists():
         return {}
     lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln and ln[0] != "#"]
-    return {r["team"].strip().upper(): float(r["payroll_usd"]) for r in csv.DictReader(lines)}
+    return {
+        r["team"].strip().upper(): Payroll(
+            float(r["payroll_usd"]), (r.get("status") or "").strip() or None
+        )
+        for r in csv.DictReader(lines)
+    }
 
 
-def cap_status(payroll: float | None, cba: Cba) -> str | None:
+def status_key(payroll: Payroll | None, cba: Cba) -> str | None:
+    """Published status if the table has one, else derived from the season's thresholds."""
     if payroll is None:
         return None
-    if payroll >= cba.second_apron:
-        return "sobre el 2º apron"
-    if payroll >= cba.first_apron:
-        return "sobre el 1er apron"
-    if payroll >= cba.luxury_tax:
-        return "paga impuesto de lujo"
-    if payroll >= cba.salary_cap:
-        return "sobre el tope salarial"
-    return "con espacio salarial"
+    if payroll.status in STATUS_LABELS_ES:
+        return payroll.status
+    total = payroll.total_usd
+    if total >= cba.second_apron:
+        return "second_apron"
+    if total >= cba.first_apron:
+        return "first_apron"
+    if total >= cba.luxury_tax:
+        return "tax"
+    return "over_cap" if total >= cba.salary_cap else "under_cap"
 
 
-def team_mode(win_pct: float, payroll: float | None, cba: Cba) -> Mode:
-    """Contender if winning or paying tax; rebuilding if losing with a payroll below the tax."""
-    expensive = payroll is not None and payroll >= cba.luxury_tax
-    if win_pct >= CONTENDER_WIN_PCT or expensive:
+def cap_status(payroll: Payroll | None, cba: Cba) -> str | None:
+    key = status_key(payroll, cba)
+    return None if key is None else STATUS_LABELS_ES[key]
+
+
+def team_mode(win_pct: float, payroll: Payroll | None, cba: Cba) -> Mode:
+    """The record decides; payroll only tips the teams in the middle.
+
+    A losing team is rebuilding whatever it pays (its expensive roster isn't winning); a winning
+    team is contending. A middling team that pays the tax or sits over an apron is built to win
+    now, so it counts as a contender too.
+    """
+    if win_pct >= CONTENDER_WIN_PCT:
         return "contender"
     if win_pct <= REBUILD_WIN_PCT:
         return "rebuild"
+    if status_key(payroll, cba) in ("tax", "first_apron", "second_apron"):
+        return "contender"
     return "neutral"
 
 

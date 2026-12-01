@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { TierBar } from "../components/charts";
+import { Link, useNavigate } from "react-router-dom";
+import { TierBar } from "../components/TierBar";
 import { useMeta } from "../components/AppLayout";
 import {
   Card,
@@ -12,12 +12,36 @@ import {
   TrendBadge,
 } from "../components/ui";
 import { api, type BoardQuery } from "../lib/api";
+import { downloadCsv } from "../lib/csv";
 import { classYear, height, num, pctInt, rate3 } from "../lib/format";
 import { tierSlices } from "../lib/tiers";
 import { SKILL_KEYS, SKILL_SHORT, type Prospect } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 
 const PAGE = 50;
+
+const BOARD_CSV: { header: string; value: (p: Prospect) => string | number | null }[] = [
+  { header: "rank", value: (p) => p.rank },
+  { header: "rank_lo", value: (p) => p.rank_lo },
+  { header: "rank_hi", value: (p) => p.rank_hi },
+  { header: "nombre", value: (p) => p.name },
+  { header: "universidad", value: (p) => p.team },
+  { header: "conferencia", value: (p) => p.conference },
+  { header: "posicion", value: (p) => p.pos_group },
+  { header: "año", value: (p) => p.class_year },
+  { header: "altura_in", value: (p) => p.height_in },
+  { header: "valor_ev", value: (p) => p.ev },
+  { header: "p_rotacion_plus", value: (p) => p.p_rotation_plus },
+  { header: "p_titular_plus", value: (p) => p.p_starter_plus },
+  { header: "p_estrella", value: (p) => p.p_star },
+  { header: "mercado_rank", value: (p) => p.market_rank },
+  { header: "p_drafteado", value: (p) => p.p_drafted },
+  { header: "pj", value: (p) => p.gp },
+  { header: "ppg", value: (p) => p.ppg },
+  { header: "rpg", value: (p) => p.rpg },
+  { header: "apg", value: (p) => p.apg },
+  { header: "ts", value: (p) => p.ts },
+];
 
 function topSkills(p: Prospect): string[] {
   return [...SKILL_KEYS]
@@ -45,6 +69,12 @@ export function Board() {
   const [maxClass, setMaxClass] = useState<"" | "1" | "2">("");
   const [sort, setSort] = useState<"ev" | "market">("ev");
   const [limit, setLimit] = useState(PAGE);
+  const [picked, setPicked] = useState<number[]>([]);
+  const navigate = useNavigate();
+  const toggle = (id: number) =>
+    setPicked((cur) =>
+      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-2),
+    );
   const q = useDebounced(search);
 
   useEffect(() => setLimit(PAGE), [q, position, conference, maxClass, sort]);
@@ -74,7 +104,7 @@ export function Board() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar jugador o universidad…"
-          className="w-64 rounded-md border border-outline-variant bg-surface-container-high px-3 py-1.5 font-body-sm text-body-sm text-on-surface focus:border-primary focus:outline-none"
+          className="w-full rounded-md border border-outline-variant bg-surface-container-high px-3 py-1.5 font-body-sm text-body-sm sm:w-64 text-on-surface focus:border-primary focus:outline-none"
         />
         <Segmented
           value={position}
@@ -107,7 +137,25 @@ export function Board() {
           <option value="1">Solo freshmen</option>
           <option value="2">Freshmen y sophomores</option>
         </select>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            disabled={picked.length !== 2}
+            onClick={() => navigate(`/compare?a=${picked[0]}&b=${picked[1]}`)}
+            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface enabled:hover:bg-surface-variant disabled:opacity-40"
+            title="Marca dos jugadores en la primera columna"
+          >
+            Comparar ({picked.length}/2)
+          </button>
+          <button
+            disabled={!data}
+            onClick={() =>
+              data &&
+              downloadCsv(`tablero-${meta?.draft_year ?? ""}.csv`, data.rows, BOARD_CSV)
+            }
+            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+          >
+            CSV
+          </button>
           <span className="font-label-caps text-label-caps text-on-surface-variant">Ordenar</span>
           <Segmented
             value={sort}
@@ -127,7 +175,10 @@ export function Board() {
           <table className="w-full min-w-[1100px] border-collapse text-left">
             <thead>
               <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
-                <th className="px-3 py-3 text-right">#</th>
+                <th className="w-8 px-2 py-3" />
+                <th className="px-3 py-3 text-right" title="Puesto y, debajo, el rango en que lo sitúan modelos reentrenados con otros datos (incertidumbre del modelo)">
+                  #
+                </th>
                 <th className="px-2 py-3 text-right" title="Puestos ganados o perdidos en el ranking de talento desde la build de hace ~7 días">
                   Tend.
                 </th>
@@ -153,8 +204,22 @@ export function Board() {
                   key={p.athlete_id}
                   className="border-b border-outline-variant/40 hover:bg-surface-container-high"
                 >
+                  <td className="px-2 py-2">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(p.athlete_id)}
+                      onChange={() => toggle(p.athlete_id)}
+                      className="accent-[#ff6a2c]"
+                      aria-label={`Comparar ${p.name}`}
+                    />
+                  </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px] text-on-surface-variant">
                     {sort === "ev" ? p.rank : p.market_rank}
+                    {sort === "ev" && p.rank_lo != null && (
+                      <span className="block text-[10px] text-on-surface-variant/60">
+                        {p.rank_lo}–{p.rank_hi}
+                      </span>
+                    )}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <TrendBadge delta={p.rank_delta} since={p.trend_since} />
