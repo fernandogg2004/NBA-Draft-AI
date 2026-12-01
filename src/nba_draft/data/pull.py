@@ -45,9 +45,9 @@ class RawData:
     games: pl.DataFrame | None = None  # college game results (opponent-adjusted strength)
 
 
-def pull_college(seasons: Seasons, cache_root: str | Path, *, offline: bool = False) -> tuple[
-    pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame
-]:
+def pull_college(
+    seasons: Seasons, cache_root: str | Path, *, offline: bool = False
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     cbd = CbdClient(cache_root, live_season=seasons.college_season, offline=offline)
     years = range(FIRST_COLLEGE_SEASON, seasons.college_season + 1)
     log.info("college stats + rosters %d-%d", years[0], years[-1])
@@ -69,9 +69,9 @@ def pull_college(seasons: Seasons, cache_root: str | Path, *, offline: bool = Fa
     return col, ros, rec, games
 
 
-def pull_nba(seasons: Seasons, cache_root: str | Path, *, offline: bool = False) -> dict[
-    str, pl.DataFrame
-]:
+def pull_nba(
+    seasons: Seasons, cache_root: str | Path, *, offline: bool = False
+) -> dict[str, pl.DataFrame]:
     nbac = NbaClient(cache_root, live_season=seasons.nba_season, offline=offline)
     # Cheapest live call first: if stats.nba.com is unreachable, fail fast.
     standings = nba.parse_standings(nbac.standings(seasons.nba_season))
@@ -166,6 +166,4 @@ def pull_all(
             games=games,
             **frames,
         )
-    return RawData(
-        col, ros, rec, nba_as_of=as_of, standings_as_of=as_of, games=games, **frames
-    )
+    return RawData(col, ros, rec, nba_as_of=as_of, standings_as_of=as_of, games=games, **frames)

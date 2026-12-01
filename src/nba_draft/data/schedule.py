@@ -15,11 +15,16 @@ from typing import Any
 
 import numpy as np
 import polars as pl
-from scipy.sparse import csr_matrix, vstack
-from scipy.sparse.linalg import lsqr
 
 # (month, last day) of a college season, November -> April; Feb 29 is covered by the range end.
-SEASON_MONTHS: tuple[tuple[int, int], ...] = ((11, 30), (12, 31), (1, 31), (2, 29), (3, 31), (4, 30))
+SEASON_MONTHS: tuple[tuple[int, int], ...] = (
+    (11, 30),
+    (12, 31),
+    (1, 31),
+    (2, 29),
+    (3, 31),
+    (4, 30),
+)
 MARGIN_CAP = 25.0
 
 
@@ -55,13 +60,24 @@ def parse_games(raw: str, season: int) -> pl.DataFrame:
                 "neutral": bool(g.get("neutralSite")),
             }
         )
-    schema = {"season": pl.Int64, "date": pl.Utf8, "home": pl.Utf8, "away": pl.Utf8, "hp": pl.Float64,
-              "ap": pl.Float64, "neutral": pl.Boolean}
+    schema = {
+        "season": pl.Int64,
+        "date": pl.Utf8,
+        "home": pl.Utf8,
+        "away": pl.Utf8,
+        "hp": pl.Float64,
+        "ap": pl.Float64,
+        "neutral": pl.Boolean,
+    }
     return pl.DataFrame(rows, schema=schema)
 
 
 def srs_table(games: pl.DataFrame, ridge: float = 1.0) -> pl.DataFrame:
     """season, team, srs (points per game better than an average D-I team)."""
+    # scipy is a build-only dependency: import it here so the web app never needs it.
+    from scipy.sparse import csr_matrix, vstack
+    from scipy.sparse.linalg import lsqr
+
     out = []
     for (season,), g in games.unique().group_by(["season"], maintain_order=True):
         teams = sorted(set(g["home"].to_list()) | set(g["away"].to_list()))

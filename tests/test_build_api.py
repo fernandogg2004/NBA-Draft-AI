@@ -83,3 +83,18 @@ def test_http_api(artifacts: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     detail = client.get(f"/api/prospects/{pid}").json()
     assert len(detail["history"]) == 1  # the build saved today's snapshot
     main.store.cache_clear()
+
+
+def test_web_app_imports_no_training_libraries() -> None:
+    """The Vercel function ships only polars/numpy/FastAPI: importing the API must not need
+    the build-only libraries (a scipy import here took production down once)."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, api.main; "
+        "heavy = [m for m in ('scipy', 'lightgbm', 'sklearn', 'nba_api', 'requests') "
+        "if m in sys.modules]; print(','.join(heavy))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == ""
