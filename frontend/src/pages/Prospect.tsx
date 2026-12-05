@@ -1,7 +1,8 @@
 import { Link, useParams } from "react-router-dom";
 import { RankHistory, ShapBars, SkillRadar } from "../components/charts";
 import { TierBar } from "../components/TierBar";
-import { Card, Chip, ErrorState, Loading, MetricTile, PageHeader, SectionLabel } from "../components/ui";
+import { ARCHETYPE, ArchetypeTag, archetypeOf, PlayerPose } from "../components/PlayerArt";
+import { Card, Chip, ErrorState, Loading, MetricTile, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { classYear, height, num, pctInt, rate3 } from "../lib/format";
 import { likelyRole, TIER_COLOR, tierSlices } from "../lib/tiers";
@@ -34,50 +35,64 @@ export function ProspectPage() {
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data || loading) return <Loading />;
   const { prospect: p, drivers, comps, history } = data;
+  const arch = ARCHETYPE[archetypeOf(p)];
   const skills = Object.fromEntries(
     SKILL_KEYS.map((k) => [SKILL_SHORT[k], p[`skill_${k}` as const]]),
   );
 
   return (
     <>
-      <PageHeader
-        title={p.name}
-        subtitle={
-          <>
-            {p.team} ({p.conference}) · {classYear(p.class_year)} · {p.position || p.pos_group} ·{" "}
-            {height(p.height_in)}
-            {p.weight_lb ? ` · ${Math.round(p.weight_lb)} lb` : ""}
-            {p.rec_rank && p.rec_rank < 700 ? ` · Recruit #${Math.round(p.rec_rank)}` : ""}
-          </>
-        }
-        actions={
-          <>
-          <button
-            onClick={() =>
-              myBoard.has(p.athlete_id)
-                ? myBoard.remove(p.athlete_id)
-                : myBoard.add({ athlete_id: p.athlete_id, name: p.name, team: p.team })
-            }
-            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
-          >
-            {myBoard.has(p.athlete_id) ? "✓ En mi tablero" : "Añadir a mi tablero"}
-          </button>
-          <Link
-            to="/board"
-            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
-          >
-            ← Tablero
-          </Link>
-          </>
-        }
-      />
+      <section className="overflow-hidden rounded-xl border border-line bg-sheet">
+        <div className="grid md:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex flex-col justify-center gap-3 p-6 md:p-8">
+            <ArchetypeTag player={p} />
+            <h1 className="font-display text-[44px] font-extrabold leading-[0.95] text-ink md:text-[64px]">
+              {p.name}
+            </h1>
+            <p className="max-w-[70ch] text-[15px] text-ink-2">
+              {p.team} ({p.conference}), {classYear(p.class_year)}, {p.position || p.pos_group},{" "}
+              {height(p.height_in)}
+              {p.weight_lb ? `, ${Math.round(p.weight_lb)} lb` : ""}
+              {p.rec_rank && p.rec_rank < 700 ? `, recruit #${Math.round(p.rec_rank)}` : ""}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <button
+                onClick={() =>
+                  myBoard.has(p.athlete_id)
+                    ? myBoard.remove(p.athlete_id)
+                    : myBoard.add({ athlete_id: p.athlete_id, name: p.name, team: p.team })
+                }
+                className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
+              >
+                {myBoard.has(p.athlete_id) ? "✓ En mi tablero" : "Añadir a mi tablero"}
+              </button>
+              <Link
+                to="/board"
+                className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
+              >
+                ← Tablero
+              </Link>
+            </div>
+          </div>
+          <div className="relative h-56 md:h-auto md:min-h-[260px]" style={{ backgroundColor: arch.tint }}>
+            <span
+              aria-hidden="true"
+              className="absolute right-6 top-1 font-display text-[150px] font-extrabold leading-none md:text-[190px]"
+              style={{ color: arch.color, opacity: 0.16 }}
+            >
+              {p.rank}
+            </span>
+            <PlayerPose player={p} className="absolute inset-x-8 bottom-0 top-8" />
+          </div>
+        </div>
+      </section>
 
       <div className="grid grid-cols-2 gap-card-gap lg:grid-cols-5">
         <MetricTile
           label="Ranking talento"
           value={`#${p.rank}`}
           accent
-          sub={`${likelyRole(p)}${p.rank_lo != null ? ` · rango #${p.rank_lo}–#${p.rank_hi}` : ""}`}
+          sub={`${likelyRole(p)}${p.rank_lo != null ? `, rango #${p.rank_lo}–#${p.rank_hi}` : ""}`}
         />
         <MetricTile
           label="Valor proyectado"
@@ -120,7 +135,7 @@ export function ProspectPage() {
           <SectionLabel>Perfil de habilidades (percentil vs drafteados)</SectionLabel>
           <SkillRadar
             axes={SKILL_KEYS.map((k) => SKILL_SHORT[k])}
-            series={[{ name: p.name, color: "#ff6a2c", values: skills }]}
+            series={[{ name: p.name, color: "#E8590C", values: skills }]}
             height={250}
           />
         </Card>
@@ -154,7 +169,7 @@ export function ProspectPage() {
           {comps.length ? (
             <table className="mt-3 w-full text-left">
               <thead>
-                <tr className="font-label-caps text-[10px] text-on-surface-variant">
+                <tr className="text-[12px] font-medium text-on-surface-variant">
                   <th className="py-2">Jugador</th>
                   <th className="py-2">Temporada</th>
                   <th className="py-2 text-right">Pick</th>
@@ -167,7 +182,7 @@ export function ProspectPage() {
                   <tr key={c.comp_rank} className="border-t border-outline-variant/40">
                     <td className="py-2 font-body-sm text-on-surface">{c.name}</td>
                     <td className="py-2 font-body-sm text-[12px] text-on-surface-variant">
-                      {c.season} · {c.team}
+                      {c.season}, {c.team}
                     </td>
                     <td className="py-2 text-right font-data-tabular text-[13px]">
                       {c.pick ?? "—"}
@@ -227,7 +242,7 @@ export function ProspectPage() {
             ["TL%", rate3(p.ft_pct_now)],
           ].map(([k, v]) => (
             <div key={k as string}>
-              <p className="font-label-caps text-[10px] text-on-surface-variant">{k}</p>
+              <p className="text-[12px] font-medium text-on-surface-variant">{k}</p>
               <p className="font-data-tabular text-[16px] text-on-surface">{v}</p>
             </div>
           ))}

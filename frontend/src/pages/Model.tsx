@@ -1,3 +1,4 @@
+import { SceneArt } from "../components/SceneArt";
 import { Card, ErrorState, Loading, MetricTile, PageHeader, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { pctInt } from "../lib/format";
@@ -18,6 +19,7 @@ export function ModelPage() {
     <>
       <PageHeader
         title="Cómo funciona y cuánto acierta"
+        art={<SceneArt scene="scores" />}
         subtitle="Dos modelos LightGBM entrenados sobre cada temporada universitaria de D-I desde 2006, evaluados en temporadas que nunca vieron."
       />
 
@@ -41,7 +43,7 @@ export function ModelPage() {
         <MetricTile
           label="Mercado: predice drafteados (AUC)"
           value={m.auc_drafted.toFixed(3)}
-          sub={`Spearman con el pick real ${m.spearman_pick.toFixed(2)} · ${span(m.test_seasons)}`}
+          sub={`Spearman con el pick real ${m.spearman_pick.toFixed(2)} en ${span(m.test_seasons)}`}
         />
       </div>
 

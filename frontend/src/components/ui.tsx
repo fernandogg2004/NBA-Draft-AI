@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./Icon";
 
-/** Card: the tonal-mid container with a hairline border (10px radius). */
+/** Card: a white sheet on the paper canvas, hairline border, no shadow. */
 export function Card({
   children,
   className = "",
@@ -13,22 +13,16 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-lg border border-outline-variant bg-surface-container ${
-        padded ? "p-4" : ""
-      } ${className}`}
+      className={`rounded-lg border border-line bg-sheet ${padded ? "p-5" : ""} ${className}`}
     >
       {children}
     </div>
   );
 }
 
-/** All-caps section label, used above cards and table headers. */
+/** Section heading inside a card: sentence case, quiet weight. */
 export function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <p className={`font-label-caps text-label-caps text-on-surface-variant ${className}`}>
-      {children}
-    </p>
-  );
+  return <h2 className={`text-[15px] font-semibold text-ink ${className}`}>{children}</h2>;
 }
 
 /** Small bordered chip (archetype tags etc.). */
@@ -42,14 +36,13 @@ export function Chip({
   className?: string;
 }) {
   const tones = {
-    neutral:
-      "bg-surface-container-highest border-outline-variant text-on-surface",
-    muted: "border-outline-variant text-muted-pill",
-    primary: "border-primary/30 bg-primary/10 text-primary",
+    neutral: "bg-sheet-alt border-transparent text-ink",
+    muted: "border-line text-ink-3",
+    primary: "border-transparent bg-[#FFF0E6] text-ball-deep",
   } as const;
   return (
     <span
-      className={`inline-block rounded border px-2 py-0.5 font-label-caps text-[10px] ${tones[tone]} ${className}`}
+      className={`inline-block rounded-full border px-2 py-0.5 text-[11.5px] font-medium ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -69,16 +62,16 @@ export function MetricTile({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-outline-variant bg-surface-container-low p-4">
-      <SectionLabel>{label}</SectionLabel>
+    <div className="border-l-2 border-line pl-4">
+      <p className="text-[13px] text-ink-2">{label}</p>
       <div
-        className={`mt-1 font-display-num ${
-          accent ? "text-brand-orange" : "text-on-surface"
-        } text-[28px] font-bold leading-none`}
+        className={`mt-1 font-display text-[40px] font-extrabold leading-none ${
+          accent ? "text-ball" : "text-ink"
+        }`}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 font-body-sm text-[12px] text-on-surface-variant">{sub}</div>}
+      {sub && <div className="mt-1.5 text-[12.5px] leading-snug text-ink-2">{sub}</div>}
     </div>
   );
 }
@@ -100,8 +93,8 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
         <div>
           <p className="font-body-sm font-semibold text-on-surface">No se pudieron cargar los datos</p>
           <p className="font-body-sm text-[13px] text-on-surface-variant">{message}</p>
-          <p className="mt-1 font-label-caps text-[10px] text-on-surface-variant">
-            ¿Está la API en marcha? Prueba: uvicorn api.main:app --reload
+          <p className="mt-1 text-[12px] text-ink-3">
+            Comprueba que la API está en marcha: uvicorn api.main:app --reload
           </p>
         </div>
       </div>
@@ -117,25 +110,28 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-/** Page heading row used at the top of each screen. */
+/** Page heading: condensed display title, a short plain explanation, optional art on the right. */
 export function PageHeader({
   title,
   subtitle,
   actions,
+  art,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
+  art?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div>
-        <h1 className="font-headline-lg text-headline-lg font-semibold text-on-surface">{title}</h1>
-        {subtitle && (
-          <p className="mt-1 font-body-sm text-body-sm text-on-surface-variant">{subtitle}</p>
-        )}
+    <div className="flex items-end justify-between gap-6">
+      <div className="min-w-0 max-w-[720px]">
+        <h1 className="font-display text-[40px] font-extrabold leading-[0.95] text-ink md:text-[52px]">
+          {title}
+        </h1>
+        {subtitle && <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{subtitle}</p>}
+        {actions && <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {art && <div className="hidden h-[120px] w-[200px] shrink-0 md:block">{art}</div>}
     </div>
   );
 }
@@ -151,15 +147,14 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="inline-flex overflow-hidden rounded-md border border-outline-variant">
+    <div className="inline-flex rounded-full bg-sheet-alt p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`px-3 py-1.5 font-label-caps text-label-caps transition-colors ${
-            value === o.value
-              ? "bg-primary-container text-on-primary"
-              : "bg-surface-container-high text-on-surface-variant hover:bg-surface-variant"
+          aria-pressed={value === o.value}
+          className={`rounded-full px-3 py-1 text-[13px] font-medium transition-colors ${
+            value === o.value ? "bg-sheet text-ink shadow-[0_1px_2px_rgba(20,33,61,0.12)]" : "text-ink-2 hover:text-ink"
           }`}
         >
           {o.label}
@@ -174,13 +169,13 @@ export function PctCell({ value }: { value: number | null | undefined }) {
   if (value == null) return <span className="text-on-surface-variant/50">—</span>;
   const tone =
     value >= 80
-      ? "text-brand-orange"
+      ? "font-semibold text-ball-deep"
       : value >= 60
-        ? "text-on-surface"
+        ? "text-ink"
         : value >= 35
-          ? "text-on-surface-variant"
-          : "text-on-surface-variant/50";
-  return <span className={`font-data-tabular text-[12px] ${tone}`}>{Math.round(value)}</span>;
+          ? "text-ink-2"
+          : "text-ink-3";
+  return <span className={`text-[12.5px] ${tone}`}>{Math.round(value)}</span>;
 }
 
 /** Rank change vs the snapshot ~a week ago (positive = moved up the board). */
@@ -188,15 +183,15 @@ export function TrendBadge({ delta, since }: { delta: number | null; since: stri
   if (!since) return <span className="text-on-surface-variant/40">—</span>;
   if (delta == null)
     return (
-      <span className="font-label-caps text-[10px] text-brand-blue" title={`Nuevo desde ${since}`}>
-        NUEVO
+      <span className="text-[11.5px] font-medium text-court" title={`Nuevo desde ${since}`}>
+        nuevo
       </span>
     );
   if (delta === 0) return <span className="font-data-tabular text-[12px] text-on-surface-variant">=</span>;
   const up = delta > 0;
   return (
     <span
-      className={`font-data-tabular text-[12px] ${up ? "text-emerald-400" : "text-red-400"}`}
+      className={`text-[12.5px] font-medium ${up ? "text-[#2B8A3E]" : "text-[#C92A2A]"}`}
       title={`Puesto ${up ? "ganado" : "perdido"} desde ${since}`}
     >
       {up ? "▲" : "▼"}

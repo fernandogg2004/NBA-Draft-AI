@@ -2,11 +2,11 @@ import { TIER_KEYS, TIER_LABELS, type Prospect, type TierKey } from "./types";
 
 /** Hex per tier (matches tailwind `tier.*`). */
 export const TIER_COLOR: Record<TierKey, string> = {
-  none: "#4b515c",
-  fringe: "#8a93a2",
-  rotation: "#4f8cff",
-  starter: "#ff6a2c",
-  star: "#ffd166",
+  none: "#E6E9EE",
+  fringe: "#FFD8A8",
+  rotation: "#FFA94D",
+  starter: "#E8590C",
+  star: "#8F3A08",
 };
 
 export interface TierSlice {

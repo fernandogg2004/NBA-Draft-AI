@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { PlayerAvatar } from "../components/PlayerArt";
 import { TierBar } from "../components/TierBar";
 import { useMeta } from "../components/AppLayout";
 import {
@@ -104,7 +105,7 @@ export function Board() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Buscar jugador o universidad…"
-          className="w-full rounded-md border border-outline-variant bg-surface-container-high px-3 py-1.5 font-body-sm text-body-sm sm:w-64 text-on-surface focus:border-primary focus:outline-none"
+          className="w-full rounded-md border border-line bg-sheet px-3 py-1.5 font-body-sm text-body-sm sm:w-64 text-on-surface focus:border-primary focus:outline-none"
         />
         <Segmented
           value={position}
@@ -119,7 +120,7 @@ export function Board() {
         <select
           value={conference}
           onChange={(e) => setConference(e.target.value)}
-          className="rounded-md border border-outline-variant bg-surface-container-high px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
+          className="rounded-md border border-line bg-sheet px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
         >
           <option value="">Todas las conferencias</option>
           {meta?.conferences.map((c) => (
@@ -131,7 +132,7 @@ export function Board() {
         <select
           value={maxClass}
           onChange={(e) => setMaxClass(e.target.value as "" | "1" | "2")}
-          className="rounded-md border border-outline-variant bg-surface-container-high px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
+          className="rounded-md border border-line bg-sheet px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
         >
           <option value="">Cualquier año</option>
           <option value="1">Solo freshmen</option>
@@ -141,7 +142,7 @@ export function Board() {
           <button
             disabled={picked.length !== 2}
             onClick={() => navigate(`/compare?a=${picked[0]}&b=${picked[1]}`)}
-            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface enabled:hover:bg-surface-variant disabled:opacity-40"
+            className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink enabled:hover:border-ink-3 disabled:opacity-40"
             title="Marca dos jugadores en la primera columna"
           >
             Comparar ({picked.length}/2)
@@ -152,11 +153,11 @@ export function Board() {
               data &&
               downloadCsv(`tablero-${meta?.draft_year ?? ""}.csv`, data.rows, BOARD_CSV)
             }
-            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+            className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
           >
             CSV
           </button>
-          <span className="font-label-caps text-label-caps text-on-surface-variant">Ordenar</span>
+          <span className="text-[12.5px] font-semibold text-ink-2">Ordenar</span>
           <Segmented
             value={sort}
             onChange={setSort}
@@ -174,7 +175,7 @@ export function Board() {
         <Card padded={false} className="overflow-x-auto">
           <table className="w-full min-w-[1100px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
+              <tr className="border-b border-outline-variant text-[12.5px] font-semibold text-ink-2">
                 <th className="w-8 px-2 py-3" />
                 <th className="px-3 py-3 text-right" title="Puesto y, debajo, el rango en que lo sitúan modelos reentrenados con otros datos (incertidumbre del modelo)">
                   #
@@ -182,7 +183,7 @@ export function Board() {
                 <th className="px-2 py-3 text-right" title="Puestos ganados o perdidos en el ranking de talento desde la build de hace ~7 días">
                   Tend.
                 </th>
-                <th className="px-3 py-3">Jugador</th>
+                <th className="min-w-[260px] px-3 py-3">Jugador</th>
                 <th className="px-3 py-3 text-right" title="Valor esperado: VORP en sus primeras 4 temporadas NBA, ponderado por la probabilidad de cada nivel">
                   Valor
                 </th>
@@ -202,21 +203,21 @@ export function Board() {
               {data.rows.map((p) => (
                 <tr
                   key={p.athlete_id}
-                  className="border-b border-outline-variant/40 hover:bg-surface-container-high"
+                  className="border-b border-outline-variant/40 hover:bg-paper"
                 >
                   <td className="px-2 py-2">
                     <input
                       type="checkbox"
                       checked={picked.includes(p.athlete_id)}
                       onChange={() => toggle(p.athlete_id)}
-                      className="accent-[#ff6a2c]"
+                      className="accent-[#E8590C]"
                       aria-label={`Comparar ${p.name}`}
                     />
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px] text-on-surface-variant">
                     {sort === "ev" ? p.rank : p.market_rank}
                     {sort === "ev" && p.rank_lo != null && (
-                      <span className="block text-[10px] text-on-surface-variant/60">
+                      <span className="block whitespace-nowrap text-[11px] text-ink-3">
                         {p.rank_lo}–{p.rank_hi}
                       </span>
                     )}
@@ -225,16 +226,20 @@ export function Board() {
                     <TrendBadge delta={p.rank_delta} since={p.trend_since} />
                   </td>
                   <td className="px-3 py-2">
-                    <Link
-                      to={`/prospect/${p.athlete_id}`}
-                      className="font-body-sm font-semibold text-on-surface hover:text-primary"
-                    >
-                      {p.name}
-                    </Link>
-                    <p className="font-body-sm text-[12px] text-on-surface-variant">
-                      {p.team} · {classYear(p.class_year)} · {p.position || p.pos_group} ·{" "}
-                      {height(p.height_in)}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <PlayerAvatar player={p} number={p.rank} size={38} />
+                      <div className="min-w-0">
+                        <Link
+                          to={`/prospect/${p.athlete_id}`}
+                          className="text-[14px] font-semibold text-ink hover:text-ball-deep"
+                        >
+                          {p.name}
+                        </Link>
+                        <p className="text-[12px] text-ink-2">
+                          {p.team}, {classYear(p.class_year)}, {p.position || p.pos_group}, {height(p.height_in)}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[14px] text-brand-orange">
                     {p.ev.toFixed(2)}
@@ -281,7 +286,7 @@ export function Board() {
             {data.rows.length < data.total && (
               <button
                 onClick={() => setLimit((l) => l + PAGE)}
-                className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+                className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
               >
                 {loading ? "Cargando…" : "Cargar más"}
               </button>
