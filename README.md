@@ -288,3 +288,10 @@ tests/          pytest (datos sintéticos, sin red)
   hoy se refrescan con una build local y el commit de `data_snapshot/nba/`.
 - Prospectos internacionales y de la G League (ver Límites).
 - Edad exacta para todos los prospectos.
+
+## Créditos
+
+Las ilustraciones de `frontend/src/assets/illustrations/` son de [unDraw](https://undraw.co)
+(licencia libre, sin atribución obligatoria), recoloreadas en la propia app. Ninguna representa a un
+jugador real: todos los prospectos comparten el mismo atleta genérico, con la camiseta del color de
+su perfil y su puesto en el tablero como dorsal.

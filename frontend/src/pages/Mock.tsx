@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { PlayerAvatar } from "../components/PlayerArt";
+import { SceneArt } from "../components/SceneArt";
 import { Card, Chip, ErrorState, Loading, PageHeader, Segmented } from "../components/ui";
 import { api } from "../lib/api";
 import { downloadCsv } from "../lib/csv";
@@ -55,6 +57,7 @@ export function MockPage() {
     <>
       <PageHeader
         title="Mock draft"
+        art={<SceneArt scene="gameDay" />}
         subtitle="Los 30 equipos eligen por orden entre los jugadores que quedan, cada uno según su perfil de carencias. El orden sale de la clasificación actual; puedes sortear la lotería."
       />
 
@@ -87,13 +90,13 @@ export function MockPage() {
         {lottery === "random" && (
           <button
             onClick={() => setSeed(Math.floor(Math.random() * 1_000_000))}
-            className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+            className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
           >
             Volver a sortear
           </button>
         )}
         <label className="flex items-center gap-2">
-          <span className="font-label-caps text-label-caps text-on-surface-variant">
+          <span className="text-[12.5px] font-semibold text-ink-2">
             Peso del fit {fitWeight.toFixed(2)}
           </span>
           <input
@@ -103,7 +106,7 @@ export function MockPage() {
             step={0.05}
             value={fitWeight}
             onChange={(e) => setFitWeight(Number(e.target.value))}
-            className="accent-[#ff6a2c]"
+            className="accent-[#E8590C]"
           />
         </label>
         <button
@@ -112,7 +115,7 @@ export function MockPage() {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+          className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
         >
           {copied ? "¡Copiado!" : "Copiar enlace"}
         </button>
@@ -132,14 +135,14 @@ export function MockPage() {
               { header: "cubre", value: (p) => p.fills.join(" / ") },
             ])
           }
-          className="rounded-md border border-outline-variant px-3 py-1.5 font-label-caps text-label-caps text-on-surface hover:bg-surface-variant"
+          className="rounded-full border border-line bg-sheet px-3.5 py-1.5 text-[13px] font-medium text-ink hover:border-ink-3"
         >
           CSV
         </button>
         <select
           value={myTeam}
           onChange={(e) => setMyTeam(e.target.value)}
-          className="ml-auto rounded-md border border-outline-variant bg-surface-container-high px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
+          className="ml-auto rounded-md border border-line bg-sheet px-2 py-1.5 font-body-sm text-[13px] text-on-surface"
         >
           <option value="">Resaltar equipo…</option>
           {teams.data?.map((t) => (
@@ -151,7 +154,7 @@ export function MockPage() {
         <p className="w-full font-body-sm text-[12px] text-on-surface-variant">
           {STRATEGY_HELP[strategy]}
           {mock.data?.lottery_top4 &&
-            ` · Lotería sorteada: ${mock.data.lottery_top4.map((t, i) => `#${i + 1} ${t}`).join(", ")}`}
+            `. Lotería sorteada: ${mock.data.lottery_top4.map((t, i) => `#${i + 1} ${t}`).join(", ")}`}
         </p>
       </Card>
 
@@ -161,7 +164,7 @@ export function MockPage() {
         <Card padded={false} className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-left">
             <thead>
-              <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
+              <tr className="border-b border-outline-variant text-[12.5px] font-semibold text-ink-2">
                 <th className="px-3 py-3 text-right">Pick</th>
                 <th className="px-3 py-3">Equipo</th>
                 <th className="px-3 py-3">Jugador</th>
@@ -179,7 +182,7 @@ export function MockPage() {
                 <tr
                   key={p.pick}
                   className={`border-b border-outline-variant/40 ${
-                    p.team === myTeam ? "bg-primary/10" : "hover:bg-surface-container-high"
+                    p.team === myTeam ? "bg-[#FFF0E6]" : "hover:bg-paper"
                   } ${p.pick === 31 ? "border-t-2 border-t-outline" : ""}`}
                 >
                   <td className="px-3 py-2 text-right font-data-tabular text-[14px] text-brand-orange">
@@ -192,12 +195,17 @@ export function MockPage() {
                     {p.via && <span className="ml-1 text-[11px] text-on-surface-variant">vía {p.via}</span>}
                   </td>
                   <td className="px-3 py-2">
-                    <Link to={`/prospect/${p.athlete_id}`} className="font-body-sm font-semibold text-on-surface hover:text-primary">
-                      {p.name}
-                    </Link>
-                    <p className="font-body-sm text-[12px] text-on-surface-variant">
-                      {p.school} · {classYear(p.class_year)} · {p.pos_group} · {height(p.height_in)}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <PlayerAvatar player={p} number={p.pick} size={36} />
+                      <div className="min-w-0">
+                        <Link to={`/prospect/${p.athlete_id}`} className="text-[14px] font-semibold text-ink hover:text-ball-deep">
+                          {p.name}
+                        </Link>
+                        <p className="text-[12px] text-ink-2">
+                          {p.school}, {classYear(p.class_year)}, {p.pos_group}, {height(p.height_in)}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px]">#{p.rank}</td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px]">#{p.market_rank}</td>

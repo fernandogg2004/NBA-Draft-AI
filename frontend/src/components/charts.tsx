@@ -43,14 +43,13 @@ export function ShapBars({ items, digits = 2 }: { items: ShapItem[]; digits?: nu
                 style={{
                   width: `${w}%`,
                   left: positive ? "50%" : `${50 - w}%`,
-                  backgroundColor: positive ? "#ff6a2c" : "#4f8cff",
-                  opacity: 0.9,
+                  backgroundColor: positive ? "#E8590C" : "#1C7ED6",
                 }}
               />
             </div>
             <span
               className={`w-12 text-right font-data-tabular text-[12px] ${
-                positive ? "text-brand-orange" : "text-brand-blue"
+                positive ? "text-ball-deep" : "text-[#1864AB]"
               }`}
             >
               {it.value >= 0 ? "+" : ""}
@@ -91,10 +90,10 @@ export function SkillRadar({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <RadarChart data={data} outerRadius="72%">
-        <PolarGrid stroke="#32353a" />
+        <PolarGrid stroke="#DDE2E9" />
         <PolarAngleAxis
           dataKey="axis"
-          tick={{ fill: "#a98a7f", fontSize: 11, fontFamily: "Inter" }}
+          tick={{ fill: "#5B6579", fontSize: 12, fontFamily: "IBM Plex Sans" }}
         />
         <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
         {series.map((s, i) => (
@@ -104,7 +103,7 @@ export function SkillRadar({
             dataKey={`s${i}`}
             stroke={s.color}
             fill={s.color}
-            fillOpacity={0.25}
+            fillOpacity={0.15}
             strokeWidth={2}
           />
         ))}
@@ -125,15 +124,15 @@ export function RankHistory({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-        <CartesianGrid stroke="#32353a" strokeDasharray="3 3" />
-        <XAxis dataKey="label" tick={{ fill: "#a98a7f", fontSize: 11 }} />
-        <YAxis reversed allowDecimals={false} tick={{ fill: "#a98a7f", fontSize: 11 }} domain={[1, "auto"]} />
+        <CartesianGrid stroke="#E6E9EE" vertical={false} />
+        <XAxis dataKey="label" tick={{ fill: "#5B6579", fontSize: 12 }} axisLine={{ stroke: "#DDE2E9" }} tickLine={false} />
+        <YAxis reversed allowDecimals={false} tick={{ fill: "#5B6579", fontSize: 12 }} axisLine={false} tickLine={false} domain={[1, "auto"]} />
         <Tooltip
-          contentStyle={{ background: "#1d2025", border: "1px solid #5a4139", fontSize: 12 }}
-          labelStyle={{ color: "#e1e2e9" }}
+          contentStyle={{ background: "#FFFFFF", border: "1px solid #DDE2E9", borderRadius: 8, fontSize: 12, color: "#14213D" }}
+          labelStyle={{ color: "#5B6579" }}
         />
-        <Line name="Talento" dataKey="rank" stroke="#ff6a2c" strokeWidth={2} dot={{ r: 3 }} />
-        <Line name="Mercado" dataKey="market_rank" stroke="#4f8cff" strokeWidth={2} dot={{ r: 3 }} />
+        <Line name="Talento" dataKey="rank" stroke="#E8590C" strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} />
+        <Line name="Mercado" dataKey="market_rank" stroke="#1C7ED6" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} />
       </LineChart>
     </ResponsiveContainer>
   );

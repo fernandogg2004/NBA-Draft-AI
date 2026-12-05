@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
@@ -14,11 +14,27 @@ body,
 
 body {
   margin: 0;
-  background-color: #111319; /* background */
-  color: #e1e2e9; /* on-background */
-  font-family: "Inter", sans-serif;
+  background-color: #f3f5f8; /* paper */
+  color: #14213d; /* ink */
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Condensed athletic type for names and numbers: let it be tight and tall. */
+.font-display,
+.font-display-num,
+.font-headline-lg,
+.font-headline-md {
+  letter-spacing: 0.005em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Keyboard focus stays visible on every control. */
+:focus-visible {
+  outline: 2px solid #1c7ed6;
+  outline-offset: 2px;
 }
 
 /* Material Symbols icon helper */
@@ -33,30 +49,29 @@ body {
   white-space: nowrap;
   word-wrap: normal;
   direction: ltr;
-  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
   user-select: none;
 }
 
-/* Tonal layers + hairlines from the design's "Elevation & Depth" guidance */
-.tonal-base {
-  background-color: #0e1116;
-}
-.tonal-mid {
-  background-color: #171c24;
+/* Player illustrations are inline SVG: let them scale to their box. */
+.player-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-/* Custom scrollbar for dense tables */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-::-webkit-scrollbar-track {
-  background: #111319;
-}
 ::-webkit-scrollbar-thumb {
-  background: #32353a;
+  background: #cfd5de;
   border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #42474c;
 }

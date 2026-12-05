@@ -91,6 +91,7 @@ def mock_draft(
                 "p_starter_plus": p["p_starter_plus"],
                 "fit": round(float(fit[i]), 4),
                 "fills": fills(p, team_needs),
+                **{k: p[k] for k in p if k.startswith("skill_")},
             }
         )
     return picks

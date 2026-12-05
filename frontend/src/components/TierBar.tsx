@@ -17,13 +17,13 @@ export function TierBar({
   return (
     <div className="w-full">
       <div
-        className="flex w-full overflow-hidden rounded-full bg-surface-container-highest"
+        className="flex w-full gap-[2px] overflow-hidden rounded-full bg-sheet-alt"
         style={{ height }}
       >
         {slices.map((s) => (
           <div
             key={s.key}
-            style={{ width: `${s.prob * 100}%`, backgroundColor: s.color, opacity: 0.85 }}
+            style={{ width: `${s.prob * 100}%`, backgroundColor: s.color }}
             title={`${s.label}: ${pctInt(s.prob)}`}
           />
         ))}
@@ -33,13 +33,13 @@ export function TierBar({
           {slices.map((s) => (
             <div key={s.key} className="flex items-center gap-1.5">
               <span
-                className="inline-block h-1.5 w-1.5 rounded-full"
+                className="inline-block h-2 w-2 rounded-full ring-1 ring-line"
                 style={{ backgroundColor: s.color }}
               />
-              <span className="font-label-caps text-[10px] text-on-surface-variant">
+              <span className="text-[12px] text-ink-2">
                 {s.label}
               </span>
-              <span className="font-data-tabular text-[11px] text-on-surface">{pctInt(s.prob)}</span>
+              <span className="text-[12px] font-semibold text-ink">{pctInt(s.prob)}</span>
             </div>
           ))}
         </div>

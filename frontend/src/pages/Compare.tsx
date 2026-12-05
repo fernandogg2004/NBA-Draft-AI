@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { SkillRadar } from "../components/charts";
 import { TierBar } from "../components/TierBar";
+import { PlayerAvatar } from "../components/PlayerArt";
 import { Card, ErrorState, Loading, PageHeader, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { classYear, height, num, pctInt, rate3 } from "../lib/format";
@@ -9,7 +10,7 @@ import { tierSlices } from "../lib/tiers";
 import { SKILL_KEYS, SKILL_SHORT, type Prospect } from "../lib/types";
 import { useAsync } from "../lib/useAsync";
 
-const COLORS = ["#ff6a2c", "#4f8cff"];
+const COLORS = ["#E8590C", "#1C7ED6"];
 
 const ROWS: { label: string; value: (p: Prospect) => string; better?: (p: Prospect) => number }[] = [
   { label: "Ranking talento", value: (p) => `#${p.rank}${p.rank_lo != null ? ` (${p.rank_lo}–${p.rank_hi})` : ""}`, better: (p) => -p.rank },
@@ -19,12 +20,12 @@ const ROWS: { label: string; value: (p: Prospect) => string; better?: (p: Prospe
   { label: "P(estrella)", value: (p) => pctInt(p.p_star), better: (p) => p.p_star },
   { label: "Mercado", value: (p) => `#${p.market_rank} (${pctInt(p.p_drafted)} drafteado)`, better: (p) => -p.market_rank },
   { label: "Universidad", value: (p) => `${p.team} (${p.conference ?? "—"})` },
-  { label: "Año · posición · altura", value: (p) => `${classYear(p.class_year)} · ${p.pos_group} · ${height(p.height_in)}` },
+  { label: "Año, posición y altura", value: (p) => `${classYear(p.class_year)}, ${p.pos_group}, ${height(p.height_in)}` },
   { label: "Recruit", value: (p) => (p.rec_rank && p.rec_rank < 700 ? `#${Math.round(p.rec_rank)}` : "—") },
-  { label: "PJ · MIN", value: (p) => `${p.gp ?? "—"} · ${num(p.mpg_now)}` },
+  { label: "Partidos / minutos", value: (p) => `${p.gp ?? "—"} / ${num(p.mpg_now)}` },
   { label: "PTS / REB / AST", value: (p) => `${num(p.ppg)} / ${num(p.rpg)} / ${num(p.apg)}` },
   { label: "ROB / TAP", value: (p) => `${num(p.spg)} / ${num(p.bpg)}` },
-  { label: "TS% · 3P% · TL%", value: (p) => `${rate3(p.ts)} · ${rate3(p.fg3_pct_now)} · ${rate3(p.ft_pct_now)}` },
+  { label: "TS% / 3P% / TL%", value: (p) => `${rate3(p.ts)} / ${rate3(p.fg3_pct_now)} / ${rate3(p.ft_pct_now)}` },
 ];
 
 function PlayerSearch({ onPick }: { onPick: (id: number) => void }) {
@@ -39,7 +40,7 @@ function PlayerSearch({ onPick }: { onPick: (id: number) => void }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Buscar jugador…"
-        className="w-full rounded-md border border-outline-variant bg-surface-container-high px-3 py-1.5 font-body-sm text-on-surface"
+        className="w-full rounded-md border border-line bg-sheet px-3 py-1.5 font-body-sm text-on-surface"
       />
       {res.data && res.data.rows.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full rounded-md border border-outline-variant bg-surface-container">
@@ -50,9 +51,9 @@ function PlayerSearch({ onPick }: { onPick: (id: number) => void }) {
                   onPick(p.athlete_id);
                   setQ("");
                 }}
-                className="w-full px-3 py-1.5 text-left font-body-sm text-[13px] text-on-surface hover:bg-surface-variant"
+                className="w-full px-3 py-1.5 text-left text-[13px] text-ink hover:bg-paper"
               >
-                {p.name} <span className="text-on-surface-variant">· {p.team} · #{p.rank}</span>
+                {p.name} <span className="text-ink-2">{p.team}, #{p.rank}</span>
               </button>
             </li>
           ))}
@@ -93,14 +94,22 @@ export function ComparePage() {
               </div>
               {state.error && <p className="mt-2 text-[13px] text-error">{state.error}</p>}
               {p && (
-                <div className="mt-3">
-                  <Link
-                    to={`/prospect/${p.athlete_id}`}
-                    className="font-headline-sm text-headline-sm font-semibold hover:text-primary"
-                    style={{ color: COLORS[slot] }}
-                  >
-                    {p.name}
-                  </Link>
+                <div className="mt-4">
+                  <div className="flex items-center gap-3">
+                    <PlayerAvatar player={p} number={p.rank} size={52} />
+                    <div className="min-w-0">
+                      <Link
+                        to={`/prospect/${p.athlete_id}`}
+                        className="flex items-center gap-2 font-display text-[28px] font-extrabold leading-none text-ink hover:text-ball-deep"
+                      >
+                        <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: COLORS[slot] }} />
+                        {p.name}
+                      </Link>
+                      <p className="mt-1 text-[13px] text-ink-2">
+                        {p.team}, {classYear(p.class_year)}, {p.pos_group}
+                      </p>
+                    </div>
+                  </div>
                   <div className="mt-3">
                     <TierBar slices={tierSlices(p)} height={10} showLabels />
                   </div>
@@ -130,7 +139,7 @@ export function ComparePage() {
           <Card padded={false} className="overflow-x-auto lg:col-span-3">
             <table className="w-full text-left">
               <thead>
-                <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
+                <tr className="border-b border-outline-variant text-[12.5px] font-semibold text-ink-2">
                   <th className="px-3 py-3" />
                   {both.map((p, i) => (
                     <th key={p.athlete_id} className="px-3 py-3" style={{ color: COLORS[i] }}>

@@ -295,6 +295,13 @@ export interface MockPick {
   p_starter_plus: number;
   fit: number;
   fills: string[];
+  skill_scoring?: number;
+  skill_shooting?: number;
+  skill_playmaking?: number;
+  skill_rebounding?: number;
+  skill_rim_protection?: number;
+  skill_perimeter_defense?: number;
+  skill_size?: number;
 }
 
 export interface MockResult {

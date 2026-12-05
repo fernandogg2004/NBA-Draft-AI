@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { TierBar } from "../components/TierBar";
+import { PlayerAvatar } from "../components/PlayerArt";
+import { SceneArt } from "../components/SceneArt";
 import { Card, Chip, ErrorState, Loading, PageHeader, PctCell, SectionLabel } from "../components/ui";
 import { api } from "../lib/api";
 import { classYear, height, num, pctInt, usdM } from "../lib/format";
@@ -26,7 +28,7 @@ function NeedBars({ needs }: { needs: Need[] }) {
                 className="h-full rounded-full"
                 style={{
                   width: `${Math.max(4, n.need * 100)}%`,
-                  backgroundColor: urgent ? "#ff6a2c" : "#4f8cff",
+                  backgroundColor: urgent ? "#E8590C" : "#1C7ED6",
                   opacity: 0.85,
                 }}
               />
@@ -76,16 +78,17 @@ export function TeamsPage() {
     <>
       <PageHeader
         title="Fit por equipo"
+        art={<SceneArt scene="tactics" />}
         subtitle="Elige un equipo: el sistema detecta qué le falta a su rotación actual y ordena a los universitarios combinando talento proyectado y encaje, entre los que probablemente sigan disponibles en su pick."
         actions={
           <select
             value={current}
             onChange={(e) => navigate(`/teams/${e.target.value}`)}
-            className="rounded-md border border-outline-variant bg-surface-container-high px-3 py-2 font-body-sm text-on-surface"
+            className="rounded-md border border-line bg-sheet px-3 py-2 font-body-sm text-on-surface"
           >
             {teams.data.map((x) => (
               <option key={x.team_abbr} value={x.team_abbr}>
-                Pick {x.projected_pick} · {x.team_name} ({x.wins}-{x.losses})
+                Pick {x.projected_pick}: {x.team_name} ({x.wins}-{x.losses})
               </option>
             ))}
           </select>
@@ -129,12 +132,12 @@ export function TeamsPage() {
                 {team.data.finances.cap_status
                   ? `Masa salarial ${usdM(team.data.finances.payroll_usd)}: ${team.data.finances.cap_status}`
                   : "Sin datos de salario (config/team_payroll.csv): clasificado solo por balance"}
-                {board.data && ` · Contrato del pick #${board.data.pick}: ${usdM(board.data.rookie_cost_usd)} en 4 años`}
+                {board.data && `. Contrato del pick #${board.data.pick}: ${usdM(board.data.rookie_cost_usd)} en 4 años`}
               </p>
             </div>
             <div className="mt-5 space-y-4">
               <label className="block">
-                <span className="font-label-caps text-label-caps text-on-surface-variant">
+                <span className="text-[12.5px] font-semibold text-ink-2">
                   Pick a simular
                 </span>
                 <input
@@ -148,11 +151,11 @@ export function TeamsPage() {
                     if (e.target.value === "") setPick("");
                     else if (Number.isInteger(v) && v >= 1 && v <= 60) setPick(v);
                   }}
-                  className="mt-1 w-full rounded-md border border-outline-variant bg-surface-container-high px-3 py-1.5 font-data-tabular text-on-surface"
+                  className="mt-1 w-full rounded-md border border-line bg-sheet px-3 py-1.5 font-data-tabular text-on-surface"
                 />
               </label>
               <label className="block">
-                <span className="flex justify-between font-label-caps text-label-caps text-on-surface-variant">
+                <span className="flex justify-between text-[12.5px] font-semibold text-ink-2">
                   <span>Peso del fit</span>
                   <span className="text-on-surface">{fitWeight.toFixed(2)}</span>
                 </span>
@@ -163,15 +166,15 @@ export function TeamsPage() {
                   step={0.05}
                   value={fitWeight}
                   onChange={(e) => setFitWeight(Number(e.target.value))}
-                  className="mt-2 w-full accent-[#ff6a2c]"
+                  className="mt-2 w-full accent-[#E8590C]"
                 />
                 <span className="font-body-sm text-[11px] text-on-surface-variant">
-                  0 = mejor talento disponible · 1 = talento y fit pesan igual. En drafts pasados el
+                  0 = mejor talento disponible; 1 = talento y fit pesan igual. En drafts pasados el
                   encaje no predijo mejor rendimiento: úsalo como desempate.
                 </span>
               </label>
               <label className="block">
-                <span className="flex justify-between font-label-caps text-label-caps text-on-surface-variant">
+                <span className="flex justify-between text-[12.5px] font-semibold text-ink-2">
                   <span>Peso de la situación del equipo</span>
                   <span className="text-on-surface">{finWeight.toFixed(2)}</span>
                 </span>
@@ -182,10 +185,10 @@ export function TeamsPage() {
                   step={0.05}
                   value={finWeight}
                   onChange={(e) => setFinWeight(Number(e.target.value))}
-                  className="mt-2 w-full accent-[#ff6a2c]"
+                  className="mt-2 w-full accent-[#E8590C]"
                 />
                 <span className="font-body-sm text-[11px] text-on-surface-variant">
-                  Compitiendo → prima la fiabilidad · Reconstruyendo → prima el techo
+                  Compitiendo → prima la fiabilidad; reconstruyendo → prima el techo
                 </span>
               </label>
               <label className="flex items-center gap-2 font-body-sm text-[13px] text-on-surface">
@@ -193,7 +196,7 @@ export function TeamsPage() {
                   type="checkbox"
                   checked={availableOnly}
                   onChange={(e) => setAvailableOnly(e.target.checked)}
-                  className="accent-[#ff6a2c]"
+                  className="accent-[#E8590C]"
                 />
                 Solo jugadores probablemente disponibles en ese pick
               </label>
@@ -214,12 +217,12 @@ export function TeamsPage() {
           <div className="px-4 pt-4">
             <SectionLabel>
               Recomendaciones para el pick #{board.data.pick}
-              {board.loading ? " · actualizando…" : ""}
+              {board.loading ? ", actualizando…" : ""}
             </SectionLabel>
           </div>
           <table className="mt-2 w-full min-w-[960px] text-left">
             <thead>
-              <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
+              <tr className="border-b border-outline-variant text-[12.5px] font-semibold text-ink-2">
                 <th className="px-3 py-3 text-right">#</th>
                 <th className="px-3 py-3">Jugador</th>
                 <th className="px-3 py-3 text-right">Talento</th>
@@ -237,20 +240,23 @@ export function TeamsPage() {
             </thead>
             <tbody>
               {board.data.rows.map((r) => (
-                <tr key={r.athlete_id} className="border-b border-outline-variant/40 hover:bg-surface-container-high">
+                <tr key={r.athlete_id} className="border-b border-outline-variant/40 hover:bg-paper">
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px] text-on-surface-variant">
                     {r.team_rank}
                   </td>
                   <td className="px-3 py-2">
-                    <Link to={`/prospect/${r.athlete_id}`} className="font-body-sm font-semibold text-on-surface hover:text-primary">
-                      {r.name}
-                    </Link>
-                    <p className="font-body-sm text-[12px] text-on-surface-variant">
-                      {r.team} · {classYear(r.class_year)} · {r.pos_group} · {height(r.height_in)}
-                    </p>
-                    <p className="mt-0.5 max-w-[420px] font-body-sm text-[11px] leading-snug text-on-surface-variant/80">
-                      {r.reason}
-                    </p>
+                    <div className="flex items-start gap-3">
+                      <PlayerAvatar player={r} number={r.rank} size={36} />
+                      <div className="min-w-0">
+                        <Link to={`/prospect/${r.athlete_id}`} className="text-[14px] font-semibold text-ink hover:text-ball-deep">
+                          {r.name}
+                        </Link>
+                        <p className="text-[12px] text-ink-2">
+                          {r.team}, {classYear(r.class_year)}, {r.pos_group}, {height(r.height_in)}
+                        </p>
+                        <p className="mt-0.5 max-w-[420px] text-[12px] leading-snug text-ink-3">{r.reason}</p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px]">
                     <span className="text-brand-orange">{r.ev.toFixed(2)}</span>
@@ -274,7 +280,7 @@ export function TeamsPage() {
                   <td className="px-3 py-2 text-right font-data-tabular text-[13px]">
                     #{r.market_rank}
                     {!r.likely_available && (
-                      <span className="ml-1 text-[11px] text-red-400" title="El mercado probablemente lo elegiría antes de este pick">
+                      <span className="ml-1 text-[11px] text-[#C92A2A]" title="El mercado probablemente lo elegiría antes de este pick">
                         antes
                       </span>
                     )}
@@ -292,11 +298,11 @@ export function TeamsPage() {
       {team.data && (
         <Card padded={false} className="overflow-x-auto">
           <div className="px-4 pt-4">
-            <SectionLabel>Plantilla actual · habilidades en percentil NBA</SectionLabel>
+            <SectionLabel>Plantilla actual: habilidades en percentil NBA</SectionLabel>
           </div>
           <table className="mt-2 w-full min-w-[900px] text-left">
             <thead>
-              <tr className="border-b border-outline-variant font-label-caps text-label-caps text-on-surface-variant">
+              <tr className="border-b border-outline-variant text-[12.5px] font-semibold text-ink-2">
                 <th className="px-3 py-3">Jugador</th>
                 <th className="px-3 py-3 text-right">Min</th>
                 <th className="px-3 py-3 text-right" title="Estimación de box plus-minus de esta temporada">eBPM</th>
@@ -313,7 +319,7 @@ export function TeamsPage() {
                   <td className="px-3 py-2 font-body-sm text-[13px] text-on-surface">
                     {pl.name}
                     <span className="ml-2 text-[12px] text-on-surface-variant">
-                      {pl.position} · {height(pl.height_in)}
+                      {pl.position}, {height(pl.height_in)}
                     </span>
                   </td>
                   <td className="px-3 py-2 text-right font-data-tabular text-[12px] text-on-surface-variant">
